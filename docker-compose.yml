@@ -24,6 +24,8 @@ services:
       PORT: "3001"
       PAYMENT_GATEWAY: fake
       FAKE_GATEWAY_WEBHOOK_SECRET: segredo-local-do-docker-compose-32chars
+      JOBS_SECRET: segredo-de-tarefas-do-docker-compose-32c
+      ACCEPTANCE_WINDOW_MINUTES: "10"
     ports:
       - "3001:3001"
     depends_on:

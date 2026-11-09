@@ -34,6 +34,10 @@ npm run lint
 npm run typecheck
 npm test        # sem nenhuma credencial: usa o gateway falso
 npm run build
+
+# E2E da API com PostgreSQL real (banco checkout_test, criado sozinho)
+docker compose up -d db
+npm run test:e2e -w @checkout-demo/api
 ```
 
 ## Licença

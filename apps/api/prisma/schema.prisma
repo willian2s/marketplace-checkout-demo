@@ -11,14 +11,15 @@ datasource db {
 // Catálogo de demonstração (seed). Valores sempre em centavos.
 
 model Seller {
-  id              String    @id
+  id              String     @id
   name            String
-  originZipCode   String    @map("origin_zip_code")
+  originZipCode   String     @map("origin_zip_code")
   /// Comissão da plataforma em pontos-base (1250 = 12,5%).
-  commissionBps   Int       @map("commission_bps")
+  commissionBps   Int        @map("commission_bps")
   /// Recebedor do vendedor em cada gateway.
-  fakeRecipientId String?   @map("fake_recipient_id")
+  fakeRecipientId String?    @map("fake_recipient_id")
   products        Product[]
+  subOrders       SubOrder[]
 
   @@map("sellers")
 }
@@ -35,6 +36,80 @@ model Product {
   @@map("products")
 }
 
+// Pedidos. Um pedido do comprador tem um subpedido por vendedor e um único
+// pagamento; cada vendedor aceita ou recusa o seu subpedido.
+
+model Order {
+  id                 String       @id @default(uuid())
+  /// Chave enviada pelo cliente: repetir a criação devolve o mesmo pedido.
+  idempotencyKey     String       @unique @map("idempotency_key")
+  status             String
+  /// Gateway de origem: captura, estorno e repasse sempre passam por ele.
+  gateway            String
+  paymentMethod      String       @map("payment_method")
+  totalCents         Int          @map("total_cents")
+  capturedCents      Int          @default(0) @map("captured_cents")
+  refundedCents      Int          @default(0) @map("refunded_cents")
+  buyerEmailHash     String       @map("buyer_email_hash")
+  chargeId           String?      @unique @map("charge_id")
+  failureReason      String?      @map("failure_reason")
+  pixQrCode          String?      @map("pix_qr_code")
+  pixExpiresAt       DateTime?    @map("pix_expires_at")
+  acceptanceDeadline DateTime?    @map("acceptance_deadline")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+  subOrders          SubOrder[]
+  events             OrderEvent[]
+
+  @@index([status])
+  @@map("orders")
+}
+
+model SubOrder {
+  id            String      @id @default(uuid())
+  orderId       String      @map("order_id")
+  order         Order       @relation(fields: [orderId], references: [id])
+  sellerId      String      @map("seller_id")
+  seller        Seller      @relation(fields: [sellerId], references: [id])
+  status        String
+  itemsCents    Int         @map("items_cents")
+  /// Comissão no momento do pedido (o vendedor pode mudar depois).
+  commissionBps Int         @map("commission_bps")
+  platformCents Int         @map("platform_cents")
+  sellerCents   Int         @map("seller_cents")
+  respondedAt   DateTime?   @map("responded_at")
+  items         OrderItem[]
+
+  @@index([orderId])
+  @@index([status])
+  @@map("sub_orders")
+}
+
+model OrderItem {
+  id             String   @id @default(uuid())
+  subOrderId     String   @map("sub_order_id")
+  subOrder       SubOrder @relation(fields: [subOrderId], references: [id])
+  productId      String   @map("product_id")
+  name           String
+  unitPriceCents Int      @map("unit_price_cents")
+  quantity       Int
+
+  @@map("order_items")
+}
+
+/// Linha do tempo do pedido, mostrada na demonstração.
+model OrderEvent {
+  id        String   @id @default(uuid())
+  orderId   String   @map("order_id")
+  order     Order    @relation(fields: [orderId], references: [id])
+  type      String
+  data      Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([orderId, createdAt])
+  @@map("order_events")
+}
+
 // Estado do gateway falso. Fica no mesmo banco para a demonstração
 // sobreviver a reinícios; o domínio nunca lê estas tabelas.
 
@@ -47,18 +122,18 @@ model FakeGatewayRecipient {
 }
 
 model FakeGatewayCharge {
-  id             String   @id
-  method         String
-  status         String
-  amountCents    Int      @map("amount_cents")
-  capturedCents  Int      @default(0) @map("captured_cents")
-  refundedCents  Int      @default(0) @map("refunded_cents")
-  failureReason  String?  @map("failure_reason")
-  split          Json?
-  pixQrCode      String?  @map("pix_qr_code")
-  pixExpiresAt   DateTime? @map("pix_expires_at")
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  id            String    @id
+  method        String
+  status        String
+  amountCents   Int       @map("amount_cents")
+  capturedCents Int       @default(0) @map("captured_cents")
+  refundedCents Int       @default(0) @map("refunded_cents")
+  failureReason String?   @map("failure_reason")
+  split         Json?
+  pixQrCode     String?   @map("pix_qr_code")
+  pixExpiresAt  DateTime? @map("pix_expires_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
   @@map("fake_gateway_charges")
 }

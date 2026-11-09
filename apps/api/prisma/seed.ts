@@ -77,6 +77,15 @@ async function main(): Promise<void> {
   });
 
   try {
+    // Recebedor da plataforma: recebe as comissões e responde por taxas e chargeback.
+    const platformRecipientId =
+      process.env.FAKE_PLATFORM_RECIPIENT_ID ?? "rp_fake_platform";
+    await prisma.fakeGatewayRecipient.upsert({
+      where: { id: platformRecipientId },
+      create: { id: platformRecipientId, name: "Plataforma" },
+      update: {},
+    });
+
     for (const { products, ...seller } of SELLERS) {
       // Recebedor no gateway falso, criado direto (o seed não passa pela API).
       const recipientId = `rp_fake_${seller.id}`;

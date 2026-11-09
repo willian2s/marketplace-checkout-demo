@@ -2,11 +2,22 @@ import { Module } from "@nestjs/common";
 import { ConfigModule } from "./config/config.module";
 import { HealthController } from "./health/health.controller";
 import { CatalogModule } from "./modules/catalog/catalog.module";
+import { DemoModule } from "./modules/demo/demo.module";
+import { JobsModule } from "./modules/jobs/jobs.module";
+import { OrdersModule } from "./modules/orders/orders.module";
 import { PaymentsModule } from "./payments/payments.module";
 import { PrismaModule } from "./prisma/prisma.module";
 
 @Module({
-  imports: [ConfigModule, PrismaModule, PaymentsModule, CatalogModule],
+  imports: [
+    ConfigModule,
+    PrismaModule,
+    PaymentsModule,
+    CatalogModule,
+    OrdersModule,
+    JobsModule,
+    DemoModule,
+  ],
   controllers: [HealthController],
 })
 export class AppModule {}

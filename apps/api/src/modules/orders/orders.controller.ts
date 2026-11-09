@@ -1,0 +1,59 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Param,
+  Post,
+} from "@nestjs/common";
+import { z } from "zod";
+import { ZodValidationPipe } from "../../common/zod-validation.pipe";
+import { OrdersService } from "./orders.service";
+import type { CreateOrderInput } from "./orders.service";
+
+const createOrderSchema = z
+  .object({
+    items: z
+      .array(
+        z.object({
+          productId: z.string().min(1).max(64),
+          quantity: z.number().int().min(1).max(10),
+        }),
+      )
+      .min(1)
+      .max(20),
+    paymentMethod: z.enum(["credit_card", "pix"]),
+    cardToken: z.string().min(1).max(200).optional(),
+    buyerEmail: z.email().max(254),
+  })
+  .refine((body) => body.paymentMethod !== "credit_card" || body.cardToken, {
+    message: "Cartão exige token",
+    path: ["cardToken"],
+  });
+
+const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{8,100}$/;
+
+@Controller("orders")
+export class OrdersController {
+  constructor(private readonly orders: OrdersService) {}
+
+  /** Cria o pedido. O cabeçalho `Idempotency-Key` é obrigatório: repetir não cobra de novo. */
+  @Post()
+  create(
+    @Headers("idempotency-key") idempotencyKey: string | undefined,
+    @Body(new ZodValidationPipe(createOrderSchema)) body: CreateOrderInput,
+  ) {
+    if (!idempotencyKey || !IDEMPOTENCY_KEY.test(idempotencyKey)) {
+      throw new BadRequestException(
+        "Cabeçalho Idempotency-Key obrigatório (8 a 100 caracteres)",
+      );
+    }
+    return this.orders.create(body, idempotencyKey);
+  }
+
+  @Get(":orderId")
+  get(@Param("orderId") orderId: string) {
+    return this.orders.get(orderId);
+  }
+}
