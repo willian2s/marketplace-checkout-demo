@@ -1,0 +1,30 @@
+import { z } from "zod";
+import { GATEWAY_NAMES } from "../payments/gateway.port";
+
+/**
+ * Variáveis de ambiente validadas na subida: se faltar alguma, a API não
+ * sobe e a mensagem diz qual. Lista completa em `.env.example`.
+ */
+const envSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
+  PORT: z.coerce.number().int().positive().default(3001),
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  /** Gateway dos pedidos novos. Pedidos antigos seguem no gateway de origem. */
+  PAYMENT_GATEWAY: z.enum(GATEWAY_NAMES).default("fake"),
+  FAKE_GATEWAY_WEBHOOK_SECRET: z.string().min(32),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export function parseEnv(source: Record<string, string | undefined>): Env {
+  const result = envSchema.safeParse(source);
+  if (!result.success) {
+    const problems = result.error.issues
+      .map((issue) => `- ${issue.path.join(".")}: ${issue.message}`)
+      .join("\n");
+    throw new Error(`Configuração inválida:\n${problems}`);
+  }
+  return result.data;
+}

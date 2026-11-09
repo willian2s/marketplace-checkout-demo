@@ -1,0 +1,96 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Catálogo de demonstração (seed). Valores sempre em centavos.
+
+model Seller {
+  id              String    @id
+  name            String
+  originZipCode   String    @map("origin_zip_code")
+  /// Comissão da plataforma em pontos-base (1250 = 12,5%).
+  commissionBps   Int       @map("commission_bps")
+  /// Recebedor do vendedor em cada gateway.
+  fakeRecipientId String?   @map("fake_recipient_id")
+  products        Product[]
+
+  @@map("sellers")
+}
+
+model Product {
+  id          String @id
+  sellerId    String @map("seller_id")
+  seller      Seller @relation(fields: [sellerId], references: [id])
+  name        String
+  priceCents  Int    @map("price_cents")
+  weightGrams Int    @map("weight_grams")
+
+  @@index([sellerId])
+  @@map("products")
+}
+
+// Estado do gateway falso. Fica no mesmo banco para a demonstração
+// sobreviver a reinícios; o domínio nunca lê estas tabelas.
+
+model FakeGatewayRecipient {
+  id        String   @id
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("fake_gateway_recipients")
+}
+
+model FakeGatewayCharge {
+  id             String   @id
+  method         String
+  status         String
+  amountCents    Int      @map("amount_cents")
+  capturedCents  Int      @default(0) @map("captured_cents")
+  refundedCents  Int      @default(0) @map("refunded_cents")
+  failureReason  String?  @map("failure_reason")
+  split          Json?
+  pixQrCode      String?  @map("pix_qr_code")
+  pixExpiresAt   DateTime? @map("pix_expires_at")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("fake_gateway_charges")
+}
+
+model FakeGatewayTransfer {
+  id          String   @id
+  recipientId String   @map("recipient_id")
+  amountCents Int      @map("amount_cents")
+  status      String
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("fake_gateway_transfers")
+}
+
+model FakeGatewayIdempotencyKey {
+  operation   String
+  key         String
+  requestHash String   @map("request_hash")
+  resourceId  String   @map("resource_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@id([operation, key])
+  @@map("fake_gateway_idempotency_keys")
+}
+
+/// Eventos que o gateway falso vai entregar por webhook (027-03).
+model FakeGatewayEvent {
+  id          String    @id
+  type        String
+  payload     Json
+  createdAt   DateTime  @default(now()) @map("created_at")
+  deliveredAt DateTime? @map("delivered_at")
+
+  @@map("fake_gateway_events")
+}
