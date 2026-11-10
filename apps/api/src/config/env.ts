@@ -14,6 +14,14 @@ const envSchema = z.object({
   /** Gateway dos pedidos novos. Pedidos antigos seguem no gateway de origem. */
   PAYMENT_GATEWAY: z.enum(GATEWAY_NAMES).default("fake"),
   FAKE_GATEWAY_WEBHOOK_SECRET: z.string().min(32),
+  /**
+   * Para onde o gateway falso entrega os webhooks. Sem valor, a própria API
+   * (`http://127.0.0.1:<PORT>/webhooks/fake`).
+   */
+  FAKE_GATEWAY_WEBHOOK_URL: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.url({ protocol: /^https?$/ }).optional(),
+  ),
   /** Recebedor da plataforma no gateway falso (criado pelo seed). */
   FAKE_PLATFORM_RECIPIENT_ID: z.string().min(1).default("rp_fake_platform"),
   /**

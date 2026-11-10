@@ -16,6 +16,7 @@ import {
   InvalidWebhookError,
 } from "../payments/gateway.errors";
 import { InvalidTransitionError } from "../modules/orders/order-status";
+import { RefundLimitError } from "../modules/payments/refund-allocation";
 import { ConflictError, NotFoundError } from "./domain-errors";
 
 const STATUS_BY_ERROR: [new (...args: never[]) => Error, HttpStatus, string][] =
@@ -25,6 +26,11 @@ const STATUS_BY_ERROR: [new (...args: never[]) => Error, HttpStatus, string][] =
       ConflictError,
       HttpStatus.CONFLICT,
       "Operação não permitida no estado atual",
+    ],
+    [
+      RefundLimitError,
+      HttpStatus.CONFLICT,
+      "Estorno maior que o saldo disponível",
     ],
     [
       InvalidTransitionError,

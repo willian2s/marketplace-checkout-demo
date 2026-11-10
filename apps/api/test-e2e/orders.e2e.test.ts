@@ -178,7 +178,7 @@ describe("pedidos com split e captura após aceite (E2E)", () => {
       .post("/internal/jobs/run")
       .set("x-jobs-secret", env.JOBS_SECRET)
       .expect(200);
-    expect(run.body).toEqual({ expiredSubOrders: 1 });
+    expect(run.body).toMatchObject({ expiredSubOrders: 1 });
 
     const after = (
       await request(app.getHttpServer()).get(`/orders/${order.id}`)
@@ -195,7 +195,7 @@ describe("pedidos com split e captura após aceite (E2E)", () => {
       .post("/internal/jobs/run")
       .set("x-jobs-secret", env.JOBS_SECRET)
       .expect(200);
-    expect(again.body).toEqual({ expiredSubOrders: 0 });
+    expect(again.body).toMatchObject({ expiredSubOrders: 0 });
   });
 
   it("tarefa exige o segredo", async () => {

@@ -8,6 +8,7 @@ import {
   Post,
 } from "@nestjs/common";
 import { z } from "zod";
+import { IDEMPOTENCY_KEY_PATTERN } from "../../common/idempotency";
 import { ZodValidationPipe } from "../../common/zod-validation.pipe";
 import { OrdersService } from "./orders.service";
 import type { CreateOrderInput } from "./orders.service";
@@ -32,8 +33,6 @@ const createOrderSchema = z
     path: ["cardToken"],
   });
 
-const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{8,100}$/;
-
 @Controller("orders")
 export class OrdersController {
   constructor(private readonly orders: OrdersService) {}
@@ -44,7 +43,7 @@ export class OrdersController {
     @Headers("idempotency-key") idempotencyKey: string | undefined,
     @Body(new ZodValidationPipe(createOrderSchema)) body: CreateOrderInput,
   ) {
-    if (!idempotencyKey || !IDEMPOTENCY_KEY.test(idempotencyKey)) {
+    if (!idempotencyKey || !IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)) {
       throw new BadRequestException(
         "Cabeçalho Idempotency-Key obrigatório (8 a 100 caracteres)",
       );

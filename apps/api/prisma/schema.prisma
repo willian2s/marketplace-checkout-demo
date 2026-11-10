@@ -60,25 +60,30 @@ model Order {
   updatedAt          DateTime     @updatedAt @map("updated_at")
   subOrders          SubOrder[]
   events             OrderEvent[]
+  refunds            Refund[]
 
   @@index([status])
   @@map("orders")
 }
 
 model SubOrder {
-  id            String      @id @default(uuid())
-  orderId       String      @map("order_id")
-  order         Order       @relation(fields: [orderId], references: [id])
-  sellerId      String      @map("seller_id")
-  seller        Seller      @relation(fields: [sellerId], references: [id])
-  status        String
-  itemsCents    Int         @map("items_cents")
+  id                    String             @id @default(uuid())
+  orderId               String             @map("order_id")
+  order                 Order              @relation(fields: [orderId], references: [id])
+  sellerId              String             @map("seller_id")
+  seller                Seller             @relation(fields: [sellerId], references: [id])
+  status                String
+  itemsCents            Int                @map("items_cents")
   /// Comissão no momento do pedido (o vendedor pode mudar depois).
-  commissionBps Int         @map("commission_bps")
-  platformCents Int         @map("platform_cents")
-  sellerCents   Int         @map("seller_cents")
-  respondedAt   DateTime?   @map("responded_at")
-  items         OrderItem[]
+  commissionBps         Int                @map("commission_bps")
+  platformCents         Int                @map("platform_cents")
+  sellerCents           Int                @map("seller_cents")
+  respondedAt           DateTime?          @map("responded_at")
+  /// Estornos reservados (pendentes e concluídos), já divididos como o split.
+  refundedPlatformCents Int                @default(0) @map("refunded_platform_cents")
+  refundedSellerCents   Int                @default(0) @map("refunded_seller_cents")
+  items                 OrderItem[]
+  refundAllocations     RefundAllocation[]
 
   @@index([orderId])
   @@index([status])
@@ -108,6 +113,66 @@ model OrderEvent {
 
   @@index([orderId, createdAt])
   @@map("order_events")
+}
+
+/// Estorno pedido pela plataforma. `pending` reserva o valor até o gateway
+/// responder; `failed` devolve a reserva.
+model Refund {
+  id            String             @id @default(uuid())
+  orderId       String             @map("order_id")
+  order         Order              @relation(fields: [orderId], references: [id])
+  status        String
+  amountCents   Int                @map("amount_cents")
+  failureReason String?            @map("failure_reason")
+  createdAt     DateTime           @default(now()) @map("created_at")
+  updatedAt     DateTime           @updatedAt @map("updated_at")
+  allocations   RefundAllocation[]
+
+  @@index([orderId])
+  @@index([status])
+  @@map("refunds")
+}
+
+/// Quanto do estorno sai de cada subpedido, e de quem (plataforma ou vendedor).
+model RefundAllocation {
+  id            String   @id @default(uuid())
+  refundId      String   @map("refund_id")
+  refund        Refund   @relation(fields: [refundId], references: [id])
+  subOrderId    String   @map("sub_order_id")
+  subOrder      SubOrder @relation(fields: [subOrderId], references: [id])
+  amountCents   Int      @map("amount_cents")
+  platformCents Int      @map("platform_cents")
+  sellerCents   Int      @map("seller_cents")
+
+  @@index([refundId])
+  @@map("refund_allocations")
+}
+
+/// Chaves de idempotência das operações da API (estorno; repasse na 027-05).
+/// Repetir a chave com os mesmos dados devolve o mesmo recurso.
+model IdempotencyKey {
+  scope       String
+  key         String
+  requestHash String   @map("request_hash")
+  resourceId  String   @map("resource_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@id([scope, key])
+  @@map("idempotency_keys")
+}
+
+/// Webhooks já processados. A chave única deduplica: o mesmo evento entregue
+/// duas vezes só tem efeito na primeira.
+model WebhookEvent {
+  id         String   @id @default(uuid())
+  gateway    String
+  eventId    String   @map("event_id")
+  type       String
+  occurredAt DateTime @map("occurred_at")
+  receivedAt DateTime @default(now()) @map("received_at")
+
+  @@unique([gateway, eventId])
+  @@map("webhook_events")
 }
 
 // Estado do gateway falso. Fica no mesmo banco para a demonstração
@@ -159,7 +224,7 @@ model FakeGatewayIdempotencyKey {
   @@map("fake_gateway_idempotency_keys")
 }
 
-/// Eventos que o gateway falso vai entregar por webhook (027-03).
+/// Eventos que o gateway falso entrega por webhook (`FakeWebhookDispatcher`).
 model FakeGatewayEvent {
   id          String    @id
   type        String

@@ -6,6 +6,8 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { AppModule } from "../src/app.module";
 import { ErrorFilter } from "../src/common/error.filter";
+import { ENV } from "../src/config/config.module";
+import type { Env } from "../src/config/env";
 import { PrismaService } from "../src/prisma/prisma.service";
 
 export async function createApp(): Promise<INestApplication> {
@@ -14,7 +16,12 @@ export async function createApp(): Promise<INestApplication> {
   }).compile();
   const app = moduleRef.createNestApplication({ rawBody: true, logger: false });
   app.useGlobalFilters(new ErrorFilter());
-  await app.init();
+  // Escuta numa porta de verdade: o gateway falso entrega os webhooks por
+  // HTTP para a própria API, como um provedor real.
+  await app.listen(0, "127.0.0.1");
+  const { port } = app.getHttpServer().address() as { port: number };
+  app.get<Env>(ENV).FAKE_GATEWAY_WEBHOOK_URL =
+    `http://127.0.0.1:${port}/webhooks/fake`;
   return app;
 }
 
@@ -22,7 +29,8 @@ export async function createApp(): Promise<INestApplication> {
 export async function resetData(app: INestApplication): Promise<void> {
   const prisma = app.get(PrismaService);
   await prisma.$executeRawUnsafe(
-    `TRUNCATE order_events, order_items, sub_orders, orders,
+    `TRUNCATE refund_allocations, refunds, order_events, order_items, sub_orders, orders,
+      idempotency_keys, webhook_events,
       fake_gateway_charges, fake_gateway_transfers, fake_gateway_idempotency_keys, fake_gateway_events`,
   );
 }
@@ -70,4 +78,16 @@ export function subOrderOf(
   );
   if (!subOrder) throw new Error(`Sem subpedido do vendedor ${sellerId}`);
   return subOrder.id;
+}
+
+export function postRefund(
+  app: INestApplication,
+  orderId: string,
+  body: object,
+  key = `refund-${randomUUID()}`,
+) {
+  return request(app.getHttpServer())
+    .post(`/orders/${orderId}/refunds`)
+    .set("Idempotency-Key", key)
+    .send(body);
 }

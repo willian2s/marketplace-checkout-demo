@@ -17,16 +17,18 @@ import {
   GatewayTimeoutError,
   GatewayUnavailableError,
 } from "../../payments/gateway.errors";
-import type { GatewayName, PaymentMethod } from "../../payments/gateway.port";
+import type {
+  GatewayEvent,
+  GatewayName,
+  PaymentMethod,
+} from "../../payments/gateway.port";
 import { withGatewayRetry } from "../../payments/retry";
 import { buildSplit, totalOf } from "./order-split";
 import { platformRecipientFor, sellerRecipientFor } from "./recipients";
 import type { SubOrderShare } from "./order-split";
-import {
-  assertOrderTransition,
-  assertSubOrderTransition,
-  isResolved,
-} from "./order-status";
+import { assertSubOrderTransition, isResolved } from "./order-status";
+import { moveOrder, moveSubOrders, recordEvent } from "./order-db";
+import type { Db } from "./order-db";
 import type { OrderStatus, SubOrderStatus } from "./order-status";
 import { toOrderView } from "./order.view";
 import type { OrderView } from "./order.view";
@@ -44,12 +46,12 @@ const ORDER_INCLUDE = {
     orderBy: { sellerId: "asc" },
   },
   events: { orderBy: { createdAt: "asc" } },
+  refunds: { include: { allocations: true }, orderBy: { createdAt: "asc" } },
 } satisfies Prisma.OrderInclude;
 
 type OrderWithRelations = Prisma.OrderGetPayload<{
   include: typeof ORDER_INCLUDE;
 }>;
-type Db = PrismaService | Prisma.TransactionClient;
 
 @Injectable()
 export class OrdersService {
@@ -91,45 +93,85 @@ export class OrdersService {
     return toOrderView(await this.load(this.prisma, orderId));
   }
 
-  /** Pagamento confirmado pelo gateway (Pix). Repetido, não faz nada. */
-  async handleChargePaid(chargeId: string): Promise<void> {
-    const order = await this.prisma.order.findUnique({ where: { chargeId } });
+  /**
+   * Aplica um evento do gateway, dentro da transação que registrou o
+   * webhook: o registro e o efeito acontecem juntos ou não acontecem. Toda
+   * transição é condicional ao status atual, então evento repetido ou fora
+   * de ordem não faz o pedido voltar de estado.
+   */
+  async applyGatewayEvent(
+    tx: Prisma.TransactionClient,
+    gateway: GatewayName,
+    event: GatewayEvent,
+  ): Promise<void> {
+    switch (event.type) {
+      case "charge.paid":
+        return this.applyChargePaid(tx, gateway, event.chargeId, event.amount);
+      case "charge.payment_failed":
+        return this.applyChargeFailed(
+          tx,
+          gateway,
+          event.chargeId,
+          event.reason ?? "payment_failed",
+        );
+      // Captura, cancelamento e estorno partem da plataforma: o efeito já foi
+      // aplicado com a resposta síncrona do gateway, e o webhook só confirma.
+      // Os eventos de repasse ganham efeito na 027-05.
+      case "charge.canceled":
+      case "charge.refunded":
+      case "transfer.paid":
+      case "transfer.failed":
+        return;
+    }
+  }
+
+  /** Pix pago. No cartão, `charge.paid` vem da captura e já foi aplicado. */
+  private async applyChargePaid(
+    tx: Prisma.TransactionClient,
+    gateway: GatewayName,
+    chargeId: string,
+    amount: number,
+  ): Promise<void> {
+    const order = await tx.order.findFirst({ where: { chargeId, gateway } });
     if (
       !order ||
       order.status !== "pending_payment" ||
       order.paymentMethod !== "pix"
     )
       return;
+    if (amount !== order.totalCents) {
+      this.logger.warn(
+        `Pix ${order.id} pago com valor diferente do pedido; ignorado`,
+      );
+      return;
+    }
 
-    await this.prisma.$transaction(async (tx) => {
-      const moved = await this.moveOrder(
-        tx,
-        order.id,
-        "pending_payment",
-        "paid",
-        {
-          capturedCents: order.totalCents,
-          acceptanceDeadline: this.acceptanceDeadline(),
-        },
-      );
-      if (!moved) return;
-      await this.moveSubOrders(
-        tx,
-        order.id,
-        "awaiting_payment",
-        "awaiting_acceptance",
-      );
-      await this.recordEvent(tx, order.id, "payment.paid", {
-        amount: order.totalCents,
-      });
+    const moved = await moveOrder(tx, order.id, "pending_payment", "paid", {
+      capturedCents: order.totalCents,
+      acceptanceDeadline: this.acceptanceDeadline(),
+    });
+    if (!moved) return;
+    await moveSubOrders(
+      tx,
+      order.id,
+      "awaiting_payment",
+      "awaiting_acceptance",
+    );
+    await recordEvent(tx, order.id, "payment.paid", {
+      amount: order.totalCents,
     });
   }
 
-  /** Pagamento recusado ou Pix vencido. Repetido, não faz nada. */
-  async handleChargeFailed(chargeId: string, reason: string): Promise<void> {
-    const order = await this.prisma.order.findUnique({ where: { chargeId } });
+  /** Pagamento recusado ou Pix vencido. */
+  private async applyChargeFailed(
+    tx: Prisma.TransactionClient,
+    gateway: GatewayName,
+    chargeId: string,
+    reason: string,
+  ): Promise<void> {
+    const order = await tx.order.findFirst({ where: { chargeId, gateway } });
     if (!order || order.status !== "pending_payment") return;
-    await this.markPaymentFailed(order.id, reason);
+    await this.markPaymentFailed(tx, order.id, reason);
   }
 
   /** Aceite ou recusa do vendedor. Depois da última resposta, o pedido é liquidado. */
@@ -154,7 +196,7 @@ export class OrdersService {
       });
       // Duas respostas ao mesmo tempo: só a primeira vale.
       if (count === 0) throw new ConflictError("Subpedido já respondido");
-      await this.recordEvent(tx, subOrder.orderId, `sub_order.${to}`, {
+      await recordEvent(tx, subOrder.orderId, `sub_order.${to}`, {
         subOrderId,
         sellerId,
       });
@@ -185,7 +227,7 @@ export class OrdersService {
           data: { status: "expired", respondedAt: now },
         });
         if (count === 1) {
-          await this.recordEvent(tx, subOrder.orderId, "sub_order.expired", {
+          await recordEvent(tx, subOrder.orderId, "sub_order.expired", {
             subOrderId: subOrder.id,
             sellerId: subOrder.sellerId,
           });
@@ -256,8 +298,8 @@ export class OrdersService {
           }),
         );
         await this.prisma.$transaction(async (tx) => {
-          if (await this.moveOrder(tx, order.id, "authorized", "canceled")) {
-            await this.recordEvent(tx, order.id, "payment.canceled", {
+          if (await moveOrder(tx, order.id, "authorized", "canceled")) {
+            await recordEvent(tx, order.id, "payment.canceled", {
               reason: "no_seller_accepted",
             });
           }
@@ -280,11 +322,11 @@ export class OrdersService {
       );
       await this.prisma.$transaction(async (tx) => {
         if (
-          await this.moveOrder(tx, order.id, "authorized", "captured", {
+          await moveOrder(tx, order.id, "authorized", "captured", {
             capturedCents: amount,
           })
         ) {
-          await this.recordEvent(tx, order.id, "payment.captured", {
+          await recordEvent(tx, order.id, "payment.captured", {
             amount,
             released: order.totalCents - amount,
           });
@@ -300,8 +342,8 @@ export class OrdersService {
       );
       if (refund === 0) {
         await this.prisma.$transaction(async (tx) => {
-          if (await this.moveOrder(tx, order.id, "paid", "settled")) {
-            await this.recordEvent(tx, order.id, "order.settled", null);
+          if (await moveOrder(tx, order.id, "paid", "settled")) {
+            await recordEvent(tx, order.id, "order.settled", null);
           }
         });
         return;
@@ -318,11 +360,11 @@ export class OrdersService {
         refund === order.totalCents ? "refunded" : "partially_refunded";
       await this.prisma.$transaction(async (tx) => {
         if (
-          await this.moveOrder(tx, order.id, "paid", to, {
+          await moveOrder(tx, order.id, "paid", to, {
             refundedCents: refund,
           })
         ) {
-          await this.recordEvent(tx, order.id, "payment.refunded", {
+          await recordEvent(tx, order.id, "payment.refunded", {
             amount: refund,
             reason: "rejected_by_seller",
           });
@@ -443,24 +485,27 @@ export class OrdersService {
             where: { id: order.id },
             data: { chargeId: charge.id },
           });
-          await this.markPaymentFailed(
-            order.id,
-            charge.failureReason ?? "declined",
+          await this.prisma.$transaction((tx) =>
+            this.markPaymentFailed(
+              tx,
+              order.id,
+              charge.failureReason ?? "declined",
+            ),
           );
           return;
         }
         await this.prisma.$transaction(async (tx) => {
-          await this.moveOrder(tx, order.id, "pending_payment", "authorized", {
+          await moveOrder(tx, order.id, "pending_payment", "authorized", {
             chargeId: charge.id,
             acceptanceDeadline: this.acceptanceDeadline(),
           });
-          await this.moveSubOrders(
+          await moveSubOrders(
             tx,
             order.id,
             "awaiting_payment",
             "awaiting_acceptance",
           );
-          await this.recordEvent(tx, order.id, "payment.authorized", {
+          await recordEvent(tx, order.id, "payment.authorized", {
             amount: total,
           });
         });
@@ -490,7 +535,7 @@ export class OrdersService {
             pixExpiresAt: charge.pix?.expiresAt ?? null,
           },
         });
-        await this.recordEvent(tx, order.id, "pix.created", {
+        await recordEvent(tx, order.id, "pix.created", {
           expiresAt: charge.pix?.expiresAt ?? null,
         });
       });
@@ -499,7 +544,9 @@ export class OrdersService {
         error instanceof GatewayUnavailableError ||
         error instanceof GatewayTimeoutError
       ) {
-        await this.markPaymentFailed(order.id, "gateway_unavailable");
+        await this.prisma.$transaction((tx) =>
+          this.markPaymentFailed(tx, order.id, "gateway_unavailable"),
+        );
         return;
       }
       throw error;
@@ -507,63 +554,20 @@ export class OrdersService {
   }
 
   private async markPaymentFailed(
+    tx: Db,
     orderId: string,
     reason: string,
   ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const moved = await this.moveOrder(
-        tx,
-        orderId,
-        "pending_payment",
-        "payment_failed",
-        {
-          failureReason: reason,
-        },
-      );
-      if (!moved) return;
-      await this.moveSubOrders(tx, orderId, "awaiting_payment", "canceled");
-      await this.recordEvent(tx, orderId, "payment.failed", { reason });
-    });
-  }
-
-  /** Transição condicional ao status atual. Devolve `false` se outra requisição já mudou o pedido. */
-  private async moveOrder(
-    tx: Db,
-    orderId: string,
-    from: OrderStatus,
-    to: OrderStatus,
-    data: Prisma.OrderUpdateManyMutationInput = {},
-  ): Promise<boolean> {
-    assertOrderTransition(from, to);
-    const { count } = await tx.order.updateMany({
-      where: { id: orderId, status: from },
-      data: { ...data, status: to },
-    });
-    return count === 1;
-  }
-
-  private async moveSubOrders(
-    tx: Db,
-    orderId: string,
-    from: SubOrderStatus,
-    to: SubOrderStatus,
-  ) {
-    assertSubOrderTransition(from, to);
-    await tx.subOrder.updateMany({
-      where: { orderId, status: from },
-      data: { status: to },
-    });
-  }
-
-  private async recordEvent(
-    tx: Db,
-    orderId: string,
-    type: string,
-    data: Prisma.InputJsonValue | null,
-  ) {
-    await tx.orderEvent.create({
-      data: { orderId, type, data: data ?? Prisma.JsonNull },
-    });
+    const moved = await moveOrder(
+      tx,
+      orderId,
+      "pending_payment",
+      "payment_failed",
+      { failureReason: reason },
+    );
+    if (!moved) return;
+    await moveSubOrders(tx, orderId, "awaiting_payment", "canceled");
+    await recordEvent(tx, orderId, "payment.failed", { reason });
   }
 
   private sharesOf(

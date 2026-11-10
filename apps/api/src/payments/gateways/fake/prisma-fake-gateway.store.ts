@@ -1,5 +1,6 @@
 import { cents } from "@checkout-demo/shared";
-import type { Prisma } from "../../../generated/prisma/client";
+import { Prisma } from "../../../generated/prisma/client";
+import { GatewayUnavailableError } from "../../gateway.errors";
 import type { PrismaService } from "../../../prisma/prisma.service";
 import type { SplitRule } from "../../gateway.port";
 import type {
@@ -45,12 +46,26 @@ function toChargeData(charge: FakeChargeRecord) {
 export class PrismaFakeGatewayStore implements FakeGatewayStore {
   constructor(private readonly prisma: PrismaService) {}
 
-  transaction<T>(work: (tx: FakeGatewayTx) => Promise<T>): Promise<T> {
+  async transaction<T>(work: (tx: FakeGatewayTx) => Promise<T>): Promise<T> {
     // Serializable: duas operações na mesma cobrança não se atropelam; a
-    // perdedora falha e quem chamou repete com a mesma chave.
-    return this.prisma.$transaction((client) => work(this.txFor(client)), {
-      isolationLevel: "Serializable",
-    });
+    // perdedora falha como erro temporário (um provedor real responderia
+    // 409 ou 429), e quem chamou repete com a mesma chave.
+    try {
+      return await this.prisma.$transaction(
+        (client) => work(this.txFor(client)),
+        { isolationLevel: "Serializable" },
+      );
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        (error.code === "P2034" || error.code === "P2002")
+      ) {
+        throw new GatewayUnavailableError(
+          "Operação concorrente no gateway falso, tente de novo",
+        );
+      }
+      throw error;
+    }
   }
 
   async pendingEvents(limit: number): Promise<FakeEventRecord[]> {

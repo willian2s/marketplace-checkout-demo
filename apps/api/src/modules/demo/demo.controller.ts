@@ -2,22 +2,25 @@ import { Controller, HttpCode, Param, Post } from "@nestjs/common";
 import { NotFoundError } from "../../common/domain-errors";
 import { PrismaService } from "../../prisma/prisma.service";
 import { GatewayRegistry } from "../../payments/gateway.registry";
+import { FakeWebhookDispatcher } from "../../payments/gateways/fake/fake-webhook-dispatcher";
 import { OrdersService } from "../orders/orders.service";
 
-/**
- * Recursos que só existem na demonstração com o gateway falso. A
- * confirmação passa a chegar por webhook na 027-03; por enquanto, o domínio
- * é avisado direto.
- */
+/** Recursos que só existem na demonstração com o gateway falso. */
 @Controller("demo")
 export class DemoController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateways: GatewayRegistry,
+    private readonly webhooks: FakeWebhookDispatcher,
     private readonly orders: OrdersService,
   ) {}
 
-  /** "Banco do comprador" paga o Pix (botão "Simular pagamento"). */
+  /**
+   * "Banco do comprador" paga o Pix (botão "Simular pagamento"). A API não
+   * marca o pedido como pago aqui: a confirmação chega pelo webhook, como num
+   * provedor real. A entrega é disparada na hora só para a demonstração não
+   * esperar a tarefa periódica.
+   */
   @Post("orders/:orderId/pay-pix")
   @HttpCode(200)
   async payPix(@Param("orderId") orderId: string) {
@@ -31,15 +34,8 @@ export class DemoController {
     ) {
       throw new NotFoundError("Pedido Pix não encontrado");
     }
-    const charge = await this.gateways
-      .fake()
-      .simulatePixPayment(order.chargeId);
-    if (charge.status === "paid") await this.orders.handleChargePaid(charge.id);
-    else
-      await this.orders.handleChargeFailed(
-        charge.id,
-        charge.failureReason ?? "pix_failed",
-      );
+    await this.gateways.fake().simulatePixPayment(order.chargeId);
+    await this.webhooks.deliverPending();
     return this.orders.get(orderId);
   }
 }

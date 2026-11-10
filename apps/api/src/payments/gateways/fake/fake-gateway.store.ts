@@ -33,7 +33,12 @@ export interface FakeWireEvent {
   id: string;
   type: string;
   occurred_at: string;
-  data: { charge_id?: string; transfer_id?: string; amount?: number };
+  data: {
+    charge_id?: string;
+    transfer_id?: string;
+    amount?: number;
+    reason?: string;
+  };
 }
 
 export interface FakeEventRecord {

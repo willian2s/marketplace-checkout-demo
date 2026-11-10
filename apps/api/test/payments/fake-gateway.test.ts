@@ -394,6 +394,7 @@ describe("FakeGateway", () => {
       expect(event).toMatchObject({
         type: "charge.payment_failed",
         chargeId: charge.id,
+        reason: "declined_by_issuer",
       });
     });
 

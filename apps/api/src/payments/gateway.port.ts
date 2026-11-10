@@ -63,6 +63,8 @@ export type GatewayEvent =
       type: "charge.payment_failed";
       occurredAt: Date;
       chargeId: string;
+      /** Motivo normalizado (ex.: `declined_by_issuer`, `pix_expired`), se o provedor informar. */
+      reason: string | null;
     }
   | { id: string; type: "charge.canceled"; occurredAt: Date; chargeId: string }
   | {

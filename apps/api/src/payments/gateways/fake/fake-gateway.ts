@@ -112,6 +112,7 @@ export class FakeGateway implements PaymentGateway {
           if (declined) {
             await this.emit(tx, "charge.payment_failed", {
               charge_id: record.id,
+              reason: "declined_by_issuer",
             });
           }
           return record.id;
@@ -183,7 +184,10 @@ export class FakeGateway implements PaymentGateway {
         record.status = "failed";
         record.failureReason = "pix_expired";
         await tx.updateCharge(record);
-        await this.emit(tx, "charge.payment_failed", { charge_id: record.id });
+        await this.emit(tx, "charge.payment_failed", {
+          charge_id: record.id,
+          reason: "pix_expired",
+        });
         return record;
       }
       record.status = "paid";
@@ -513,7 +517,12 @@ function toGatewayEvent(event: FakeWireEvent): GatewayEvent {
   ) {
     throw new InvalidWebhookError("Evento malformado");
   }
-  const { charge_id: chargeId, transfer_id: transferId, amount } = event.data;
+  const {
+    charge_id: chargeId,
+    transfer_id: transferId,
+    amount,
+    reason,
+  } = event.data;
   const base = { id: event.id, occurredAt };
 
   switch (event.type) {
@@ -522,6 +531,8 @@ function toGatewayEvent(event: FakeWireEvent): GatewayEvent {
       if (!chargeId || amount === undefined) break;
       return { ...base, type: event.type, chargeId, amount: cents(amount) };
     case "charge.payment_failed":
+      if (!chargeId) break;
+      return { ...base, type: event.type, chargeId, reason: reason ?? null };
     case "charge.canceled":
       if (!chargeId) break;
       return { ...base, type: event.type, chargeId };
