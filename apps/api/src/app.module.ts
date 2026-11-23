@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "./config/config.module";
 import { HealthController } from "./health/health.controller";
+import { CartModule } from "./modules/cart/cart.module";
 import { CatalogModule } from "./modules/catalog/catalog.module";
 import { DemoModule } from "./modules/demo/demo.module";
 import { JobsModule } from "./modules/jobs/jobs.module";
@@ -15,6 +16,7 @@ import { PrismaModule } from "./prisma/prisma.module";
     ConfigModule,
     PrismaModule,
     PaymentsModule,
+    CartModule,
     CatalogModule,
     OrdersModule,
     RefundsModule,

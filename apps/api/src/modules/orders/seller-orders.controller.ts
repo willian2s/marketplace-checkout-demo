@@ -31,6 +31,9 @@ export class SellerOrdersController {
       status: subOrder.status,
       acceptanceDeadline: subOrder.order.acceptanceDeadline,
       itemsCents: subOrder.itemsCents,
+      shippingService: subOrder.shippingService,
+      shippingCents: subOrder.shippingCents,
+      discountCents: subOrder.discountCents,
       sellerCents: subOrder.sellerCents,
       items: subOrder.items.map((item) => ({
         name: item.name,

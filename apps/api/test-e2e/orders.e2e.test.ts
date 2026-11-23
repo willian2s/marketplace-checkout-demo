@@ -9,6 +9,8 @@ import {
   createApp,
   postOrder,
   resetData,
+  setFreeShipping,
+  TEST_ZIP_CODE,
   respond,
   subOrderOf,
 } from "./app";
@@ -28,6 +30,7 @@ describe("pedidos com split e captura após aceite (E2E)", () => {
 
   beforeAll(async () => {
     app = await createApp();
+    await setFreeShipping(app, "all");
     prisma = app.get(PrismaService);
   });
 
@@ -308,6 +311,7 @@ describe("pedidos com split e captura após aceite (E2E)", () => {
         items: TWO_SELLERS,
         paymentMethod: "pix",
         buyerEmail: "comprador@example.com",
+        shipping: { zipCode: TEST_ZIP_CODE },
       };
     }
 

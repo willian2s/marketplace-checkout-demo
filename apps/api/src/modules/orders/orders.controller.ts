@@ -10,20 +10,20 @@ import {
 import { z } from "zod";
 import { IDEMPOTENCY_KEY_PATTERN } from "../../common/idempotency";
 import { ZodValidationPipe } from "../../common/zod-validation.pipe";
+import {
+  cartItemsSchema,
+  couponCodeSchema,
+  shippingChoiceSchema,
+} from "../cart/cart.schema";
 import { OrdersService } from "./orders.service";
 import type { CreateOrderInput } from "./orders.service";
 
 const createOrderSchema = z
   .object({
-    items: z
-      .array(
-        z.object({
-          productId: z.string().min(1).max(64),
-          quantity: z.number().int().min(1).max(10),
-        }),
-      )
-      .min(1)
-      .max(20),
+    items: cartItemsSchema,
+    /** `quoteId`: a cotação mostrada; se venceu ou mudou, o pedido não é criado. */
+    shipping: shippingChoiceSchema.extend({ quoteId: z.uuid().optional() }),
+    couponCode: couponCodeSchema.optional(),
     paymentMethod: z.enum(["credit_card", "pix"]),
     cardToken: z.string().min(1).max(200).optional(),
     buyerEmail: z.email().max(254),

@@ -1,12 +1,6 @@
 import { createHash } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import {
-  add,
-  cents,
-  multiply,
-  splitCommission,
-  ZERO,
-} from "@checkout-demo/shared";
+import { add, cents, ZERO } from "@checkout-demo/shared";
 import { ENV } from "../../config/config.module";
 import type { Env } from "../../config/env";
 import { ConflictError, NotFoundError } from "../../common/domain-errors";
@@ -23,6 +17,13 @@ import type {
   PaymentMethod,
 } from "../../payments/gateway.port";
 import { withGatewayRetry } from "../../payments/retry";
+import { CartService } from "../cart/cart.service";
+import type { CartInput } from "../cart/cart.schema";
+import {
+  confirmCoupon,
+  releaseCoupon,
+  reserveCoupon,
+} from "../coupons/coupon-db";
 import { buildSplit, totalOf } from "./order-split";
 import { platformRecipientFor, sellerRecipientFor } from "./recipients";
 import type { SubOrderShare } from "./order-split";
@@ -33,8 +34,8 @@ import type { OrderStatus, SubOrderStatus } from "./order-status";
 import { toOrderView } from "./order.view";
 import type { OrderView } from "./order.view";
 
-export interface CreateOrderInput {
-  items: { productId: string; quantity: number }[];
+export interface CreateOrderInput extends CartInput {
+  shipping: CartInput["shipping"] & { quoteId?: string };
   paymentMethod: PaymentMethod;
   cardToken?: string;
   buyerEmail: string;
@@ -60,6 +61,7 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateways: GatewayRegistry,
+    private readonly cart: CartService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -157,6 +159,7 @@ export class OrdersService {
       "awaiting_payment",
       "awaiting_acceptance",
     );
+    await confirmCoupon(tx, order.id);
     await recordEvent(tx, order.id, "payment.paid", {
       amount: order.totalCents,
     });
@@ -299,6 +302,7 @@ export class OrdersService {
         );
         await this.prisma.$transaction(async (tx) => {
           if (await moveOrder(tx, order.id, "authorized", "canceled")) {
+            await releaseCoupon(tx, order.id);
             await recordEvent(tx, order.id, "payment.canceled", {
               reason: "no_seller_accepted",
             });
@@ -336,9 +340,13 @@ export class OrdersService {
     }
 
     if (order.status === "paid") {
+      // O comprador recebe de volta o que pagou pelo subpedido: produtos,
+      // frete e a parte do desconto que caiu nele.
       const refund = add(
         ZERO,
-        ...rejected.map((subOrder) => cents(subOrder.itemsCents)),
+        ...rejected.map((subOrder) =>
+          cents(subOrder.platformCents + subOrder.sellerCents),
+        ),
       );
       if (refund === 0) {
         await this.prisma.$transaction(async (tx) => {
@@ -364,6 +372,8 @@ export class OrdersService {
             refundedCents: refund,
           })
         ) {
+          // Ninguém aceitou: o pedido acabou sem entrega, o cupom volta.
+          if (to === "refunded") await releaseCoupon(tx, order.id);
           await recordEvent(tx, order.id, "payment.refunded", {
             amount: refund,
             reason: "rejected_by_seller",
@@ -373,90 +383,86 @@ export class OrdersService {
     }
   }
 
+  /**
+   * Calcula o carrinho de novo no servidor (preço, frete e cupom; o cliente
+   * nunca manda valor) e grava o pedido com um subpedido por vendedor. O uso
+   * do cupom é reservado na mesma transação: se o cupom esgotou, o pedido não
+   * existe.
+   */
   private async insertOrder(
     input: CreateOrderInput,
     idempotencyKey: string,
   ): Promise<string | null> {
-    const productIds = [...new Set(input.items.map((item) => item.productId))];
-    const products = await this.prisma.product.findMany({
-      where: { id: { in: productIds } },
-      include: { seller: true },
-    });
-    if (products.length !== productIds.length)
-      throw new NotFoundError("Produto não encontrado");
-
-    // Um subpedido por vendedor, com o split calculado na hora do pedido.
-    const bySeller = new Map<
-      string,
-      {
-        commissionBps: number;
-        items: { product: (typeof products)[number]; quantity: number }[];
-      }
-    >();
-    for (const item of input.items) {
-      const product = products.find(
-        (candidate) => candidate.id === item.productId,
-      )!;
-      const group = bySeller.get(product.sellerId) ?? {
-        commissionBps: product.seller.commissionBps,
-        items: [],
-      };
-      group.items.push({ product, quantity: item.quantity });
-      bySeller.set(product.sellerId, group);
+    const cart = await this.cart.price(input);
+    if (input.shipping.quoteId) {
+      await this.cart.assertQuote(input.shipping.quoteId, cart);
     }
-
-    const subOrders = [...bySeller.entries()].map(([sellerId, group]) => {
-      const itemsCents = add(
-        ZERO,
-        ...group.items.map((item) =>
-          multiply(cents(item.product.priceCents), item.quantity),
-        ),
-      );
-      const { platform, seller } = splitCommission(
-        itemsCents,
-        group.commissionBps,
-      );
-      return {
-        sellerId,
-        status: "awaiting_payment",
-        itemsCents,
-        commissionBps: group.commissionBps,
-        platformCents: platform,
-        sellerCents: seller,
-        items: {
-          create: group.items.map((item) => ({
-            productId: item.product.id,
-            name: item.product.name,
-            unitPriceCents: item.product.priceCents,
-            quantity: item.quantity,
-          })),
-        },
-      };
-    });
-    const total = add(
-      ZERO,
-      ...subOrders.map((subOrder) => subOrder.itemsCents),
-    );
+    const buyerEmailHash = hashEmail(input.buyerEmail);
 
     try {
-      const order = await this.prisma.order.create({
-        data: {
-          idempotencyKey,
-          status: "pending_payment",
-          gateway: this.gateways.forNewOrders().name,
-          paymentMethod: input.paymentMethod,
-          totalCents: total,
-          buyerEmailHash: hashEmail(input.buyerEmail),
-          subOrders: { create: subOrders },
-          events: { create: { type: "order.created", data: { total } } },
-        },
+      return await this.prisma.$transaction(async (tx) => {
+        const order = await tx.order.create({
+          data: {
+            idempotencyKey,
+            status: "pending_payment",
+            gateway: this.gateways.forNewOrders().name,
+            paymentMethod: input.paymentMethod,
+            totalCents: cart.totalCents,
+            discountCents: cart.discountCents,
+            couponCode: cart.coupon?.code ?? null,
+            buyerEmailHash,
+            subOrders: {
+              create: cart.packages.map((pkg) => ({
+                sellerId: pkg.sellerId,
+                status: "awaiting_payment",
+                itemsCents: pkg.itemsCents,
+                shippingService: pkg.shippingService,
+                shippingCents: pkg.shippingCents,
+                shippingDays: pkg.shippingDays,
+                discountCents: pkg.discountCents,
+                commissionBps: pkg.commissionBps,
+                platformCents: pkg.platformCents,
+                sellerCents: pkg.sellerCents,
+                items: {
+                  create: pkg.lines.map((line) => ({
+                    productId: line.productId,
+                    name: line.name,
+                    unitPriceCents: line.unitPriceCents,
+                    quantity: line.quantity,
+                  })),
+                },
+              })),
+            },
+            events: {
+              create: {
+                type: "order.created",
+                data: {
+                  total: cart.totalCents,
+                  items: cart.itemsCents,
+                  shipping: cart.shippingCents,
+                  discount: cart.discountCents,
+                  coupon: cart.coupon?.code ?? null,
+                },
+              },
+            },
+          },
+        });
+        if (cart.coupon) {
+          await reserveCoupon(tx, {
+            code: cart.coupon.code,
+            orderId: order.id,
+            buyerEmailHash,
+            discountCents: cart.discountCents,
+          });
+        }
+        return order.id;
       });
-      return order.id;
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2002"
       )
+        // Única chave única que pode colidir aqui: a de idempotência.
         return null;
       throw error;
     }
@@ -505,6 +511,7 @@ export class OrdersService {
             "awaiting_payment",
             "awaiting_acceptance",
           );
+          await confirmCoupon(tx, order.id);
           await recordEvent(tx, order.id, "payment.authorized", {
             amount: total,
           });
@@ -554,7 +561,7 @@ export class OrdersService {
   }
 
   private async markPaymentFailed(
-    tx: Db,
+    tx: Prisma.TransactionClient,
     orderId: string,
     reason: string,
   ): Promise<void> {
@@ -567,6 +574,7 @@ export class OrdersService {
     );
     if (!moved) return;
     await moveSubOrders(tx, orderId, "awaiting_payment", "canceled");
+    await releaseCoupon(tx, orderId);
     await recordEvent(tx, orderId, "payment.failed", { reason });
   }
 
@@ -595,7 +603,7 @@ export class OrdersService {
   }
 }
 
-/** O e-mail do comprador não é guardado; só o hash (para o limite de cupom, 027-04). */
+/** O e-mail do comprador não é guardado; só o hash (para o limite por comprador do cupom). */
 function hashEmail(email: string): string {
   return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
 }

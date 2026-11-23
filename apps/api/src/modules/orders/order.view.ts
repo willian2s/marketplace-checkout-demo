@@ -18,6 +18,8 @@ export function toOrderView(order: OrderRow) {
     totalCents: order.totalCents,
     capturedCents: order.capturedCents,
     refundedCents: order.refundedCents,
+    couponCode: order.couponCode,
+    discountCents: order.discountCents,
     failureReason: order.failureReason,
     pix:
       order.pixQrCode && order.pixExpiresAt
@@ -31,6 +33,11 @@ export function toOrderView(order: OrderRow) {
       sellerName: subOrder.seller.name,
       status: subOrder.status,
       itemsCents: subOrder.itemsCents,
+      shippingService: subOrder.shippingService,
+      shippingCents: subOrder.shippingCents,
+      shippingDays: subOrder.shippingDays,
+      discountCents: subOrder.discountCents,
+      totalCents: subOrder.platformCents + subOrder.sellerCents,
       commissionBps: subOrder.commissionBps,
       platformCents: subOrder.platformCents,
       sellerCents: subOrder.sellerCents,

@@ -15,10 +15,12 @@ export class CatalogController {
     return sellers.map((seller) => ({
       id: seller.id,
       name: seller.name,
+      freeShippingThresholdCents: seller.freeShippingThresholdCents,
       products: seller.products.map((product) => ({
         id: product.id,
         name: product.name,
         priceCents: product.priceCents,
+        weightGrams: product.weightGrams,
       })),
     }));
   }

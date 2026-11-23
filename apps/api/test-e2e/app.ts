@@ -29,10 +29,40 @@ export async function createApp(): Promise<INestApplication> {
 export async function resetData(app: INestApplication): Promise<void> {
   const prisma = app.get(PrismaService);
   await prisma.$executeRawUnsafe(
-    `TRUNCATE refund_allocations, refunds, order_events, order_items, sub_orders, orders,
-      idempotency_keys, webhook_events,
+    `TRUNCATE coupon_redemptions, refund_allocations, refunds, order_events, order_items, sub_orders, orders,
+      idempotency_keys, webhook_events, shipping_quotes,
       fake_gateway_charges, fake_gateway_transfers, fake_gateway_idempotency_keys, fake_gateway_events`,
   );
+}
+
+/** CEP de destino dos testes (Sudeste, na tabela de frete do seed). */
+export const TEST_ZIP_CODE = "01310-100";
+
+/** Frete grátis do seed: Aurora a partir de R$ 150 e Casa Ipê de R$ 250. */
+export const SEED_FREE_SHIPPING: Record<string, number | null> = {
+  "seller-aurora": 15_000,
+  "seller-ipe": 25_000,
+  "seller-rio-doce": null,
+};
+
+/**
+ * Frete grátis para todos os vendedores (`0`) ou o do seed. Os testes de
+ * pedido, estorno e webhook usam frete grátis para as contas terem só
+ * produtos e comissão; o frete tem testes próprios (`cart.e2e.test.ts`).
+ */
+export async function setFreeShipping(
+  app: INestApplication,
+  threshold: "all" | "seed",
+): Promise<void> {
+  const prisma = app.get(PrismaService);
+  for (const [sellerId, seedValue] of Object.entries(SEED_FREE_SHIPPING)) {
+    await prisma.seller.update({
+      where: { id: sellerId },
+      data: {
+        freeShippingThresholdCents: threshold === "all" ? 0 : seedValue,
+      },
+    });
+  }
 }
 
 export function cardOrder(
@@ -44,6 +74,7 @@ export function cardOrder(
     paymentMethod: "credit_card",
     cardToken: fakeCardToken(scenario, randomUUID().slice(0, 8)),
     buyerEmail: "comprador@example.com",
+    shipping: { zipCode: TEST_ZIP_CODE },
   };
 }
 

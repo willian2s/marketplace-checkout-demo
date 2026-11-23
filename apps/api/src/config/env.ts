@@ -30,6 +30,8 @@ const envSchema = z.object({
    */
   ACCEPTANCE_WINDOW_MINUTES: z.coerce.number().int().positive().default(2_880),
   PIX_EXPIRES_IN_SECONDS: z.coerce.number().int().positive().default(1_800),
+  /** Validade da cotação de frete mostrada ao comprador. */
+  SHIPPING_QUOTE_TTL_SECONDS: z.coerce.number().int().positive().default(900),
   /** Protege o endpoint das tarefas periódicas (chamado por agendamento externo). */
   JOBS_SECRET: z.string().min(32),
 });

@@ -17,6 +17,7 @@ import {
 } from "../payments/gateway.errors";
 import { InvalidTransitionError } from "../modules/orders/order-status";
 import { RefundLimitError } from "../modules/payments/refund-allocation";
+import { BusinessRuleError } from "./business-rule.error";
 import { ConflictError, NotFoundError } from "./domain-errors";
 
 const STATUS_BY_ERROR: [new (...args: never[]) => Error, HttpStatus, string][] =
@@ -78,6 +79,17 @@ export class ErrorFilter implements ExceptionFilter {
 
     if (error instanceof HttpException) {
       response.status(error.getStatus()).json(error.getResponse());
+      return;
+    }
+
+    // Regra do checkout: a mensagem foi escrita para o comprador.
+    if (error instanceof BusinessRuleError) {
+      this.logger.warn(`${error.name}: ${error.code}`);
+      response.status(error.status).json({
+        statusCode: error.status,
+        code: error.code,
+        message: error.message,
+      });
       return;
     }
 

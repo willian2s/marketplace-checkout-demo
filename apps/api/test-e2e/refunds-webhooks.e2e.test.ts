@@ -14,6 +14,8 @@ import {
   postOrder,
   postRefund,
   resetData,
+  setFreeShipping,
+  TEST_ZIP_CODE,
   respond,
   subOrderOf,
 } from "./app";
@@ -34,6 +36,7 @@ describe("estornos e webhooks idempotentes (E2E)", () => {
 
   beforeAll(async () => {
     app = await createApp();
+    await setFreeShipping(app, "all");
     prisma = app.get(PrismaService);
     env = app.get<Env>(ENV);
   });
@@ -62,6 +65,7 @@ describe("estornos e webhooks idempotentes (E2E)", () => {
       items: TWO_SELLERS,
       paymentMethod: "pix",
       buyerEmail: "comprador@example.com",
+      shipping: { zipCode: TEST_ZIP_CODE },
     });
   }
 

@@ -11,15 +11,18 @@ datasource db {
 // Catálogo de demonstração (seed). Valores sempre em centavos.
 
 model Seller {
-  id              String     @id
-  name            String
-  originZipCode   String     @map("origin_zip_code")
+  id                         String     @id
+  name                       String
+  originZipCode              String     @map("origin_zip_code")
   /// Comissão da plataforma em pontos-base (1250 = 12,5%).
-  commissionBps   Int        @map("commission_bps")
+  commissionBps              Int        @map("commission_bps")
   /// Recebedor do vendedor em cada gateway.
-  fakeRecipientId String?    @map("fake_recipient_id")
-  products        Product[]
-  subOrders       SubOrder[]
+  fakeRecipientId            String?    @map("fake_recipient_id")
+  /// Frete grátis do vendedor a partir deste valor em produtos (nulo: nunca).
+  freeShippingThresholdCents Int?       @map("free_shipping_threshold_cents")
+  products                   Product[]
+  subOrders                  SubOrder[]
+  coupons                    Coupon[]
 
   @@map("sellers")
 }
@@ -36,31 +39,115 @@ model Product {
   @@map("products")
 }
 
+// Frete simulado: tabela por faixa de CEP de destino e peso do pacote, sem
+// transportadora real. Cada vendedor envia o seu pacote.
+
+model ShippingRate {
+  id             String @id
+  /// `economy` ou `express`.
+  service        String
+  /// Faixa de CEP de destino, 8 dígitos, inclusiva.
+  zipStart       String @map("zip_start")
+  zipEnd         String @map("zip_end")
+  /// Vale para pacotes até este peso.
+  maxWeightGrams Int    @map("max_weight_grams")
+  priceCents     Int    @map("price_cents")
+  /// Prazo em dias úteis.
+  deliveryDays   Int    @map("delivery_days")
+
+  @@index([service, zipStart, zipEnd])
+  @@map("shipping_rates")
+}
+
+/// Cotação mostrada ao comprador. Vale por pouco tempo; na confirmação o frete
+/// é calculado de novo e, se mudou ou venceu, o pedido não é criado.
+model ShippingQuote {
+  id        String   @id @default(uuid())
+  /// Hash dos itens e do CEP: a cotação só vale para o mesmo carrinho.
+  cartHash  String   @map("cart_hash")
+  /// Preço por vendedor e modalidade, como foi mostrado.
+  options   Json
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("shipping_quotes")
+}
+
+/// Cupom de desconto. `sellerId` nulo: bancado pela plataforma, vale para o
+/// pedido todo; preenchido: cupom de loja, só para os itens daquele vendedor.
+model Coupon {
+  code             String             @id
+  /// `percentage`, `fixed` ou `free_shipping`.
+  type             String
+  /// Percentual em pontos-base (só `percentage`).
+  percentageBps    Int?               @map("percentage_bps")
+  /// Valor fixo (só `fixed`).
+  amountCents      Int?               @map("amount_cents")
+  /// Teto do desconto percentual.
+  maxDiscountCents Int?               @map("max_discount_cents")
+  /// Valor mínimo em produtos (do pedido, ou da loja no cupom de loja).
+  minItemsCents    Int                @default(0) @map("min_items_cents")
+  startsAt         DateTime?          @map("starts_at")
+  endsAt           DateTime?          @map("ends_at")
+  /// Limite total de usos (nulo: sem limite) e usos reservados ou confirmados.
+  maxUses          Int?               @map("max_uses")
+  usedCount        Int                @default(0) @map("used_count")
+  /// Limite por comprador (pelo hash do e-mail).
+  maxUsesPerBuyer  Int?               @map("max_uses_per_buyer")
+  sellerId         String?            @map("seller_id")
+  seller           Seller?            @relation(fields: [sellerId], references: [id])
+  redemptions      CouponRedemption[]
+
+  @@map("coupons")
+}
+
+/// Uso de um cupom por um pedido: `reserved` na criação, `confirmed` no
+/// pagamento e `released` no cancelamento ou falha (devolve o uso).
+model CouponRedemption {
+  id             String   @id @default(uuid())
+  couponCode     String   @map("coupon_code")
+  coupon         Coupon   @relation(fields: [couponCode], references: [code])
+  orderId        String   @unique @map("order_id")
+  order          Order    @relation(fields: [orderId], references: [id])
+  buyerEmailHash String   @map("buyer_email_hash")
+  status         String
+  discountCents  Int      @map("discount_cents")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@index([couponCode, buyerEmailHash, status])
+  @@map("coupon_redemptions")
+}
+
 // Pedidos. Um pedido do comprador tem um subpedido por vendedor e um único
 // pagamento; cada vendedor aceita ou recusa o seu subpedido.
 
 model Order {
-  id                 String       @id @default(uuid())
+  id                 String            @id @default(uuid())
   /// Chave enviada pelo cliente: repetir a criação devolve o mesmo pedido.
-  idempotencyKey     String       @unique @map("idempotency_key")
+  idempotencyKey     String            @unique @map("idempotency_key")
   status             String
   /// Gateway de origem: captura, estorno e repasse sempre passam por ele.
   gateway            String
-  paymentMethod      String       @map("payment_method")
-  totalCents         Int          @map("total_cents")
-  capturedCents      Int          @default(0) @map("captured_cents")
-  refundedCents      Int          @default(0) @map("refunded_cents")
-  buyerEmailHash     String       @map("buyer_email_hash")
-  chargeId           String?      @unique @map("charge_id")
-  failureReason      String?      @map("failure_reason")
-  pixQrCode          String?      @map("pix_qr_code")
-  pixExpiresAt       DateTime?    @map("pix_expires_at")
-  acceptanceDeadline DateTime?    @map("acceptance_deadline")
-  createdAt          DateTime     @default(now()) @map("created_at")
-  updatedAt          DateTime     @updatedAt @map("updated_at")
+  paymentMethod      String            @map("payment_method")
+  totalCents         Int               @map("total_cents")
+  capturedCents      Int               @default(0) @map("captured_cents")
+  refundedCents      Int               @default(0) @map("refunded_cents")
+  buyerEmailHash     String            @map("buyer_email_hash")
+  /// Cupom aplicado e o desconto total que ele deu (soma dos subpedidos).
+  couponCode         String?           @map("coupon_code")
+  discountCents      Int               @default(0) @map("discount_cents")
+  chargeId           String?           @unique @map("charge_id")
+  failureReason      String?           @map("failure_reason")
+  pixQrCode          String?           @map("pix_qr_code")
+  pixExpiresAt       DateTime?         @map("pix_expires_at")
+  acceptanceDeadline DateTime?         @map("acceptance_deadline")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
   subOrders          SubOrder[]
   events             OrderEvent[]
   refunds            Refund[]
+  couponRedemption   CouponRedemption?
 
   @@index([status])
   @@map("orders")
@@ -74,6 +161,12 @@ model SubOrder {
   seller                Seller             @relation(fields: [sellerId], references: [id])
   status                String
   itemsCents            Int                @map("items_cents")
+  /// Frete do pacote deste vendedor (zero com frete grátis).
+  shippingService       String             @map("shipping_service")
+  shippingCents         Int                @default(0) @map("shipping_cents")
+  shippingDays          Int                @map("shipping_days")
+  /// Parte do desconto do cupom que cai neste subpedido.
+  discountCents         Int                @default(0) @map("discount_cents")
   /// Comissão no momento do pedido (o vendedor pode mudar depois).
   commissionBps         Int                @map("commission_bps")
   platformCents         Int                @map("platform_cents")
