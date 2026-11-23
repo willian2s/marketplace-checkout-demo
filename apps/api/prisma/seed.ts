@@ -13,6 +13,7 @@ const SELLERS = [
     originZipCode: "01310100",
     commissionBps: 1_200,
     freeShippingThresholdCents: 15_000,
+    payoutDelayDays: 15,
     products: [
       {
         id: "prod-camiseta",
@@ -34,6 +35,7 @@ const SELLERS = [
     originZipCode: "30130010",
     commissionBps: 1_500,
     freeShippingThresholdCents: 25_000,
+    payoutDelayDays: 15,
     products: [
       {
         id: "prod-caneca",
@@ -55,6 +57,8 @@ const SELLERS = [
     originZipCode: "80010000",
     commissionBps: 1_000,
     freeShippingThresholdCents: null,
+    // Sebo: prazo de liberação maior (D+30), para mostrar que é por vendedor.
+    payoutDelayDays: 30,
     products: [
       {
         id: "prod-livro",

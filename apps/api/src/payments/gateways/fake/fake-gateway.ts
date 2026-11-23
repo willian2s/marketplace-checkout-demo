@@ -31,6 +31,12 @@ import type {
 } from "./fake-gateway.store";
 import { FAKE_SIGNATURE_HEADER, isValidSignature } from "./webhook-signature";
 
+/**
+ * Recebedor cujo id termina assim tem a transferência recusada
+ * (`transfer.failed`), para demonstrar e testar a falha do repasse.
+ */
+export const FAKE_BLOCKED_RECIPIENT_SUFFIX = "_blocked";
+
 export interface FakeGatewayOptions {
   webhookSecret: string;
   now?: () => Date;
@@ -345,14 +351,18 @@ export class FakeGateway implements PaymentGateway {
         { recipientId: input.recipientId, amount: input.amount },
         async () => {
           const id = this.newId("tr_fake");
-          // A confirmação chega depois, pelo webhook `transfer.paid`.
+          // A transferência nasce pendente e o resultado chega depois, por
+          // webhook. Recebedor bloqueado simula a conta bancária recusada.
           await tx.insertTransfer({
             id,
             recipientId: input.recipientId,
             amount: input.amount,
             status: "pending",
           });
-          await this.emit(tx, "transfer.paid", {
+          const blocked = input.recipientId.endsWith(
+            FAKE_BLOCKED_RECIPIENT_SUFFIX,
+          );
+          await this.emit(tx, blocked ? "transfer.failed" : "transfer.paid", {
             transfer_id: id,
             amount: input.amount,
           });

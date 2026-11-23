@@ -29,6 +29,7 @@ import { platformRecipientFor, sellerRecipientFor } from "./recipients";
 import type { SubOrderShare } from "./order-split";
 import { assertSubOrderTransition, isResolved } from "./order-status";
 import { moveOrder, moveSubOrders, recordEvent } from "./order-db";
+import { applyTransferEvent } from "../payouts/payout-db";
 import type { Db } from "./order-db";
 import type { OrderStatus, SubOrderStatus } from "./order-status";
 import { toOrderView } from "./order.view";
@@ -43,7 +44,7 @@ export interface CreateOrderInput extends CartInput {
 
 const ORDER_INCLUDE = {
   subOrders: {
-    include: { items: true, seller: true },
+    include: { items: true, seller: true, payout: true },
     orderBy: { sellerId: "asc" },
   },
   events: { orderBy: { createdAt: "asc" } },
@@ -116,13 +117,15 @@ export class OrdersService {
           event.chargeId,
           event.reason ?? "payment_failed",
         );
+      // O repasse só é concluído (ou recusado) pelo webhook da transferência.
+      case "transfer.paid":
+        return applyTransferEvent(tx, gateway, event.transferId, "paid");
+      case "transfer.failed":
+        return applyTransferEvent(tx, gateway, event.transferId, "failed");
       // Captura, cancelamento e estorno partem da plataforma: o efeito já foi
       // aplicado com a resposta síncrona do gateway, e o webhook só confirma.
-      // Os eventos de repasse ganham efeito na 027-05.
       case "charge.canceled":
       case "charge.refunded":
-      case "transfer.paid":
-      case "transfer.failed":
         return;
     }
   }
@@ -150,6 +153,7 @@ export class OrdersService {
 
     const moved = await moveOrder(tx, order.id, "pending_payment", "paid", {
       capturedCents: order.totalCents,
+      chargedAt: new Date(),
       acceptanceDeadline: this.acceptanceDeadline(),
     });
     if (!moved) return;
@@ -206,6 +210,58 @@ export class OrdersService {
     });
 
     await this.settleIfComplete(subOrder.orderId);
+    return this.get(subOrder.orderId);
+  }
+
+  /** O vendedor informa o envio de um subpedido aceito e já cobrado. */
+  async ship(sellerId: string, subOrderId: string): Promise<OrderView> {
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+      include: { order: true },
+    });
+    if (!subOrder || subOrder.sellerId !== sellerId) {
+      throw new NotFoundError("Subpedido não encontrado");
+    }
+    if (subOrder.status !== "accepted" || !subOrder.order.chargedAt) {
+      throw new ConflictError("Subpedido ainda não pode ser enviado");
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.subOrder.updateMany({
+        where: { id: subOrderId, shippedAt: null },
+        data: { shippedAt: new Date() },
+      });
+      if (count === 0) throw new ConflictError("Subpedido já enviado");
+      await recordEvent(tx, subOrder.orderId, "sub_order.shipped", {
+        subOrderId,
+        sellerId,
+      });
+    });
+    return this.get(subOrder.orderId);
+  }
+
+  /**
+   * Entrega confirmada: abre os 7 dias do direito de arrependimento. Na
+   * demonstração, simulada; num sistema real, pelo rastreio da transportadora.
+   */
+  async markDelivered(subOrderId: string): Promise<OrderView> {
+    const subOrder = await this.prisma.subOrder.findUnique({
+      where: { id: subOrderId },
+    });
+    if (!subOrder) throw new NotFoundError("Subpedido não encontrado");
+    if (!subOrder.shippedAt) {
+      throw new ConflictError("Subpedido ainda não enviado");
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.subOrder.updateMany({
+        where: { id: subOrderId, deliveredAt: null },
+        data: { deliveredAt: new Date() },
+      });
+      if (count === 0) throw new ConflictError("Subpedido já entregue");
+      await recordEvent(tx, subOrder.orderId, "sub_order.delivered", {
+        subOrderId,
+        sellerId: subOrder.sellerId,
+      });
+    });
     return this.get(subOrder.orderId);
   }
 
@@ -328,6 +384,7 @@ export class OrdersService {
         if (
           await moveOrder(tx, order.id, "authorized", "captured", {
             capturedCents: amount,
+            chargedAt: new Date(),
           })
         ) {
           await recordEvent(tx, order.id, "payment.captured", {

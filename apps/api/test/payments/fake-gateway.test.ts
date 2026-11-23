@@ -9,7 +9,10 @@ import {
   InvalidWebhookError,
 } from "../../src/payments/gateway.errors";
 import type { SplitRule } from "../../src/payments/gateway.port";
-import { FakeGateway } from "../../src/payments/gateways/fake/fake-gateway";
+import {
+  FAKE_BLOCKED_RECIPIENT_SUFFIX,
+  FakeGateway,
+} from "../../src/payments/gateways/fake/fake-gateway";
 import { InMemoryFakeGatewayStore } from "../../src/payments/gateways/fake/in-memory-fake-gateway.store";
 import {
   FAKE_SIGNATURE_HEADER,
@@ -368,6 +371,24 @@ describe("FakeGateway", () => {
         (event) => event.type === "transfer.paid",
       );
       expect(events).toHaveLength(1);
+    });
+
+    it("recebedor bloqueado tem a transferência recusada por webhook", async () => {
+      const blocked = `rp_fake_conta${FAKE_BLOCKED_RECIPIENT_SUFFIX}`;
+      await ctx.store.transaction((tx) =>
+        tx.insertRecipient({ id: blocked, name: "Conta recusada" }),
+      );
+
+      await ctx.gateway.transfer({
+        recipientId: blocked,
+        amount: cents(500),
+        idempotencyKey: "b",
+      });
+      const types = (await ctx.store.pendingEvents(10)).map(
+        (event) => event.type,
+      );
+      expect(types).toContain("transfer.failed");
+      expect(types).not.toContain("transfer.paid");
     });
   });
 

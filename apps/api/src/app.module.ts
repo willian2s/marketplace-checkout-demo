@@ -6,6 +6,7 @@ import { CatalogModule } from "./modules/catalog/catalog.module";
 import { DemoModule } from "./modules/demo/demo.module";
 import { JobsModule } from "./modules/jobs/jobs.module";
 import { OrdersModule } from "./modules/orders/orders.module";
+import { PayoutsModule } from "./modules/payouts/payouts.module";
 import { RefundsModule } from "./modules/payments/refunds.module";
 import { WebhooksModule } from "./modules/webhooks/webhooks.module";
 import { PaymentsModule } from "./payments/payments.module";
@@ -20,6 +21,7 @@ import { PrismaModule } from "./prisma/prisma.module";
     CatalogModule,
     OrdersModule,
     RefundsModule,
+    PayoutsModule,
     WebhooksModule,
     JobsModule,
     DemoModule,

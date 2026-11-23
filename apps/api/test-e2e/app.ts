@@ -29,7 +29,7 @@ export async function createApp(): Promise<INestApplication> {
 export async function resetData(app: INestApplication): Promise<void> {
   const prisma = app.get(PrismaService);
   await prisma.$executeRawUnsafe(
-    `TRUNCATE coupon_redemptions, refund_allocations, refunds, order_events, order_items, sub_orders, orders,
+    `TRUNCATE payouts, early_transfer_outcomes, coupon_redemptions, refund_allocations, refunds, order_events, order_items, sub_orders, orders,
       idempotency_keys, webhook_events, shipping_quotes,
       fake_gateway_charges, fake_gateway_transfers, fake_gateway_idempotency_keys, fake_gateway_events`,
   );

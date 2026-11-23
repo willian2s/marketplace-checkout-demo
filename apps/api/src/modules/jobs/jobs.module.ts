@@ -2,11 +2,12 @@ import { Module } from "@nestjs/common";
 import { PaymentsModule } from "../../payments/payments.module";
 import { OrdersModule } from "../orders/orders.module";
 import { RefundsModule } from "../payments/refunds.module";
+import { PayoutsModule } from "../payouts/payouts.module";
 import { JobsController } from "./jobs.controller";
 import { JobsService } from "./jobs.service";
 
 @Module({
-  imports: [OrdersModule, RefundsModule, PaymentsModule],
+  imports: [OrdersModule, RefundsModule, PayoutsModule, PaymentsModule],
   controllers: [JobsController],
   providers: [JobsService],
 })

@@ -18,6 +18,7 @@ import { withGatewayRetry } from "../../payments/retry";
 import { lockOrder, moveOrder, recordEvent } from "../orders/order-db";
 import type { OrderStatus } from "../orders/order-status";
 import { OrdersService } from "../orders/orders.service";
+import { ACTIVE_PAYOUT_STATUSES } from "../payouts/payout-db";
 import type { OrderView } from "../orders/order.view";
 import {
   allocateRefund,
@@ -129,7 +130,7 @@ export class RefundsService {
 
       const order = await tx.order.findUnique({
         where: { id: orderId },
-        include: { subOrders: true },
+        include: { subOrders: { include: { payout: true } } },
       });
       if (!order) throw new NotFoundError("Pedido não encontrado");
       if (!REFUNDABLE.includes(order.status as OrderStatus)) {
@@ -166,6 +167,23 @@ export class RefundsService {
             subOrderId: subOrder.id,
             ...allocateRefund(subOrder, remainingOf(subOrder).total),
           }));
+      }
+      // A parte do vendedor já repassada (ou em repasse) não está mais com a
+      // plataforma: estornar dela exigiria cobrar o vendedor de volta, fora
+      // do escopo da demonstração.
+      for (const line of lines) {
+        const payout = order.subOrders.find(
+          (subOrder) => subOrder.id === line.subOrderId,
+        )?.payout;
+        if (
+          line.seller > 0 &&
+          payout &&
+          ACTIVE_PAYOUT_STATUSES.includes(payout.status)
+        ) {
+          throw new ConflictError(
+            "Subpedido já repassado ao vendedor; estorno exige devolução dele",
+          );
+        }
       }
       const total: Cents = add(ZERO, ...lines.map((line) => line.amount));
       if (total === 0) throw new RefundLimitError("Nada a estornar");

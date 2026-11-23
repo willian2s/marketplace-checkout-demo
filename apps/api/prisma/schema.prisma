@@ -20,6 +20,10 @@ model Seller {
   fakeRecipientId            String?    @map("fake_recipient_id")
   /// Frete grátis do vendedor a partir deste valor em produtos (nulo: nunca).
   freeShippingThresholdCents Int?       @map("free_shipping_threshold_cents")
+  /// Prazo de liberação do repasse em dias, contado da cobrança (D+N),
+  /// definido no cadastro. Vale junto com os 7 dias de arrependimento depois
+  /// da entrega: o repasse sai no que vier por último.
+  payoutDelayDays            Int        @default(15) @map("payout_delay_days")
   products                   Product[]
   subOrders                  SubOrder[]
   coupons                    Coupon[]
@@ -132,6 +136,9 @@ model Order {
   paymentMethod      String            @map("payment_method")
   totalCents         Int               @map("total_cents")
   capturedCents      Int               @default(0) @map("captured_cents")
+  /// Quando o valor foi cobrado de fato (captura no cartão, pagamento no Pix).
+  /// Conta o prazo de liberação do repasse.
+  chargedAt          DateTime?         @map("charged_at")
   refundedCents      Int               @default(0) @map("refunded_cents")
   buyerEmailHash     String            @map("buyer_email_hash")
   /// Cupom aplicado e o desconto total que ele deu (soma dos subpedidos).
@@ -172,11 +179,17 @@ model SubOrder {
   platformCents         Int                @map("platform_cents")
   sellerCents           Int                @map("seller_cents")
   respondedAt           DateTime?          @map("responded_at")
+  /// Envio informado pelo vendedor e entrega confirmada (na demonstração,
+  /// simulada; num sistema real, pelo rastreio da transportadora). A entrega
+  /// abre os 7 dias do direito de arrependimento.
+  shippedAt             DateTime?          @map("shipped_at")
+  deliveredAt           DateTime?          @map("delivered_at")
   /// Estornos reservados (pendentes e concluídos), já divididos como o split.
   refundedPlatformCents Int                @default(0) @map("refunded_platform_cents")
   refundedSellerCents   Int                @default(0) @map("refunded_seller_cents")
   items                 OrderItem[]
   refundAllocations     RefundAllocation[]
+  payout                Payout?
 
   @@index([orderId])
   @@index([status])
@@ -239,6 +252,47 @@ model RefundAllocation {
 
   @@index([refundId])
   @@map("refund_allocations")
+}
+
+/// Repasse da parte do vendedor de um subpedido, pelo gateway de origem do
+/// pedido. `transfer_requested` até o webhook confirmar (`transferred`) ou
+/// recusar (`failed`); um repasse recusado pode ser pedido de novo
+/// (`attempt` + 1, com outra chave no gateway). Um por subpedido.
+model Payout {
+  id            String    @id @default(uuid())
+  subOrderId    String    @unique @map("sub_order_id")
+  subOrder      SubOrder  @relation(fields: [subOrderId], references: [id])
+  orderId       String    @map("order_id")
+  sellerId      String    @map("seller_id")
+  gateway       String
+  recipientId   String    @map("recipient_id")
+  amountCents   Int       @map("amount_cents")
+  status        String
+  attempt       Int       @default(1)
+  /// Id da transferência no gateway; nulo até o gateway responder.
+  transferId    String?   @map("transfer_id")
+  failureReason String?   @map("failure_reason")
+  transferredAt DateTime? @map("transferred_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@unique([gateway, transferId])
+  @@index([status])
+  @@index([sellerId])
+  @@map("payouts")
+}
+
+/// Resultado de transferência que chegou por webhook antes de a API gravar o
+/// id dela no repasse. Fica guardado e é aplicado quando o id é gravado, em
+/// vez de pedir nova entrega ao gateway (que tenta poucas vezes).
+model EarlyTransferOutcome {
+  gateway    String
+  transferId String   @map("transfer_id")
+  outcome    String
+  receivedAt DateTime @default(now()) @map("received_at")
+
+  @@id([gateway, transferId])
+  @@map("early_transfer_outcomes")
 }
 
 /// Chaves de idempotência das operações da API (estorno; repasse na 027-05).

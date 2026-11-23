@@ -1,8 +1,9 @@
 import type { Prisma } from "../../generated/prisma/client";
+import { payoutAvailableAt } from "../payouts/payout-db";
 
 type OrderRow = Prisma.OrderGetPayload<{
   include: {
-    subOrders: { include: { items: true; seller: true } };
+    subOrders: { include: { items: true; seller: true; payout: true } };
     events: true;
     refunds: { include: { allocations: true } };
   };
@@ -43,6 +44,24 @@ export function toOrderView(order: OrderRow) {
       sellerCents: subOrder.sellerCents,
       refundedCents:
         subOrder.refundedPlatformCents + subOrder.refundedSellerCents,
+      /** A partir de quando o repasse deste subpedido pode ser pedido. */
+      shippedAt: subOrder.shippedAt,
+      deliveredAt: subOrder.deliveredAt,
+      payoutAvailableAt: payoutAvailableAt({
+        chargedAt: order.chargedAt,
+        deliveredAt: subOrder.deliveredAt,
+        payoutDelayDays: subOrder.seller.payoutDelayDays,
+      }),
+      payout: subOrder.payout
+        ? {
+            id: subOrder.payout.id,
+            status: subOrder.payout.status,
+            amountCents: subOrder.payout.amountCents,
+            attempt: subOrder.payout.attempt,
+            failureReason: subOrder.payout.failureReason,
+            transferredAt: subOrder.payout.transferredAt,
+          }
+        : null,
       items: subOrder.items.map((item) => ({
         productId: item.productId,
         name: item.name,

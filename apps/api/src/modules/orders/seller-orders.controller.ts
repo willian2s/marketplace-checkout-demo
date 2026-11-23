@@ -59,4 +59,14 @@ export class SellerOrdersController {
   ) {
     return this.orders.respond(sellerId, subOrderId, "decline");
   }
+
+  /** Informa o envio do pacote. */
+  @Post(":subOrderId/ship")
+  @HttpCode(200)
+  ship(
+    @Param("sellerId") sellerId: string,
+    @Param("subOrderId") subOrderId: string,
+  ) {
+    return this.orders.ship(sellerId, subOrderId);
+  }
 }

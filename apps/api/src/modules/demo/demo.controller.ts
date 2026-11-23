@@ -38,4 +38,11 @@ export class DemoController {
     await this.webhooks.deliverPending();
     return this.orders.get(orderId);
   }
+
+  /** "Transportadora" confirma a entrega (num sistema real, pelo rastreio). */
+  @Post("sub-orders/:subOrderId/deliver")
+  @HttpCode(200)
+  deliver(@Param("subOrderId") subOrderId: string) {
+    return this.orders.markDelivered(subOrderId);
+  }
 }
