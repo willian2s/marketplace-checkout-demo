@@ -14,6 +14,7 @@ const SELLERS = [
     commissionBps: 1_200,
     freeShippingThresholdCents: 15_000,
     payoutDelayDays: 15,
+    acceptsPix: true,
     products: [
       {
         id: "prod-camiseta",
@@ -36,6 +37,7 @@ const SELLERS = [
     commissionBps: 1_500,
     freeShippingThresholdCents: 25_000,
     payoutDelayDays: 15,
+    acceptsPix: true,
     products: [
       {
         id: "prod-caneca",
@@ -59,6 +61,8 @@ const SELLERS = [
     freeShippingThresholdCents: null,
     // Sebo: prazo de liberação maior (D+30), para mostrar que é por vendedor.
     payoutDelayDays: 30,
+    // Não aceita Pix: carrinho com o sebo só paga com cartão.
+    acceptsPix: false,
     products: [
       {
         id: "prod-livro",

@@ -1,5 +1,6 @@
 import { Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
+import { payoutAvailableAt } from "../payouts/payout-db";
 import { OrdersService } from "./orders.service";
 
 /**
@@ -21,7 +22,16 @@ export class SellerOrdersController {
       take: 50,
       include: {
         items: true,
-        order: { select: { id: true, status: true, acceptanceDeadline: true } },
+        seller: { select: { payoutDelayDays: true } },
+        payout: true,
+        order: {
+          select: {
+            id: true,
+            status: true,
+            acceptanceDeadline: true,
+            chargedAt: true,
+          },
+        },
       },
     });
     return subOrders.map((subOrder) => ({
@@ -35,6 +45,22 @@ export class SellerOrdersController {
       shippingCents: subOrder.shippingCents,
       discountCents: subOrder.discountCents,
       sellerCents: subOrder.sellerCents,
+      refundedSellerCents: subOrder.refundedSellerCents,
+      shippedAt: subOrder.shippedAt,
+      deliveredAt: subOrder.deliveredAt,
+      payoutAvailableAt: payoutAvailableAt({
+        chargedAt: subOrder.order.chargedAt,
+        deliveredAt: subOrder.deliveredAt,
+        payoutDelayDays: subOrder.seller.payoutDelayDays,
+      }),
+      payout: subOrder.payout
+        ? {
+            id: subOrder.payout.id,
+            status: subOrder.payout.status,
+            amountCents: subOrder.payout.amountCents,
+            transferredAt: subOrder.payout.transferredAt,
+          }
+        : null,
       items: subOrder.items.map((item) => ({
         name: item.name,
         quantity: item.quantity,

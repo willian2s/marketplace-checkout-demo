@@ -24,6 +24,9 @@ model Seller {
   /// definido no cadastro. Vale junto com os 7 dias de arrependimento depois
   /// da entrega: o repasse sai no que vier por último.
   payoutDelayDays            Int        @default(15) @map("payout_delay_days")
+  /// Cartão é sempre aceito; o Pix é opcional, escolhido no cadastro. O
+  /// checkout só oferece Pix quando todos os vendedores do carrinho aceitam.
+  acceptsPix                 Boolean    @default(false) @map("accepts_pix")
   products                   Product[]
   subOrders                  SubOrder[]
   coupons                    Coupon[]

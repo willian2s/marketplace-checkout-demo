@@ -10,6 +10,14 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { rawBody: true });
   const env = app.get<Env>(ENV);
   app.useGlobalFilters(new ErrorFilter());
+  if (env.WEB_ORIGINS.length > 0) {
+    app.enableCors({
+      origin: env.WEB_ORIGINS,
+      methods: ["GET", "POST"],
+      allowedHeaders: ["content-type", "idempotency-key"],
+      maxAge: 600,
+    });
+  }
   app.enableShutdownHooks();
   await app.listen(env.PORT);
 }

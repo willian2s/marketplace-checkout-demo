@@ -1,7 +1,13 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { GatewayRegistry } from "../../payments/gateway.registry";
-import type { GatewayName, IncomingWebhook } from "../../payments/gateway.port";
+import type { Prisma } from "../../generated/prisma/client";
+import type {
+  GatewayEvent,
+  GatewayName,
+  IncomingWebhook,
+} from "../../payments/gateway.port";
+import { recordEvent } from "../orders/order-db";
 import { OrdersService } from "../orders/orders.service";
 
 export type WebhookOutcome = "processed" | "duplicate";
@@ -43,9 +49,21 @@ export class WebhooksService {
         ],
         skipDuplicates: true,
       });
-      if (count === 0) return "duplicate" as const;
-      await this.orders.applyGatewayEvent(tx, gatewayName, event);
-      return "processed" as const;
+      const outcome = count === 0 ? "duplicate" : "processed";
+      if (outcome === "processed") {
+        await this.orders.applyGatewayEvent(tx, gatewayName, event);
+      }
+      // Na linha do tempo do pedido: o que chegou e o que foi ignorado.
+      const orderId = await orderIdOf(tx, gatewayName, event);
+      if (orderId) {
+        await recordEvent(
+          tx,
+          orderId,
+          outcome === "processed" ? "webhook.processed" : "webhook.duplicate",
+          { eventId: event.id, eventType: event.type },
+        );
+      }
+      return outcome;
     });
 
     // Só tipo e id: nunca o corpo, que pode ter dados do comprador.
@@ -54,4 +72,24 @@ export class WebhooksService {
     );
     return outcome;
   }
+}
+
+/** Pedido a que o evento se refere (pela cobrança ou pela transferência). */
+async function orderIdOf(
+  tx: Prisma.TransactionClient,
+  gateway: GatewayName,
+  event: GatewayEvent,
+): Promise<string | null> {
+  if ("chargeId" in event) {
+    const order = await tx.order.findFirst({
+      where: { gateway, chargeId: event.chargeId },
+      select: { id: true },
+    });
+    return order?.id ?? null;
+  }
+  const payout = await tx.payout.findUnique({
+    where: { gateway_transferId: { gateway, transferId: event.transferId } },
+    select: { orderId: true },
+  });
+  return payout?.orderId ?? null;
 }

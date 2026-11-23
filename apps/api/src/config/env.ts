@@ -34,6 +34,20 @@ const envSchema = z.object({
   SHIPPING_QUOTE_TTL_SECONDS: z.coerce.number().int().positive().default(900),
   /** Protege o endpoint das tarefas periódicas (chamado por agendamento externo). */
   JOBS_SECRET: z.string().min(32),
+  /**
+   * Origens do checkout no navegador que podem chamar a API (CORS), separadas
+   * por vírgula. Sem valor, nenhuma.
+   */
+  WEB_ORIGINS: z
+    .string()
+    .optional()
+    .transform((value) =>
+      (value ?? "")
+        .split(",")
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.url({ protocol: /^https?$/ }))),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -16,6 +16,7 @@ export class CatalogController {
       id: seller.id,
       name: seller.name,
       freeShippingThresholdCents: seller.freeShippingThresholdCents,
+      acceptsPix: seller.acceptsPix,
       products: seller.products.map((product) => ({
         id: product.id,
         name: product.name,

@@ -3,6 +3,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { add, cents, multiply, ZERO } from "@checkout-demo/shared";
 import type { Cents } from "@checkout-demo/shared";
 import { BusinessRuleError } from "../../common/business-rule.error";
+import type { PaymentMethod } from "../../payments/gateway.port";
 import { NotFoundError } from "../../common/domain-errors";
 import { ENV } from "../../config/config.module";
 import type { Env } from "../../config/env";
@@ -35,6 +36,7 @@ export interface CartLine {
 
 export interface CartPackage extends PricedPackage {
   sellerName: string;
+  acceptsPix: boolean;
   lines: CartLine[];
   weightGrams: number;
   shippingService: ShippingService;
@@ -45,6 +47,8 @@ export interface CartPackage extends PricedPackage {
 /** Carrinho calculado no servidor: o que o comprador vê e o que vira pedido. */
 export interface Cart {
   packages: CartPackage[];
+  /** Cartão sempre; Pix só se todos os vendedores do carrinho aceitarem. */
+  paymentMethods: PaymentMethod[];
   itemsCents: Cents;
   shippingCents: Cents;
   discountCents: Cents;
@@ -151,11 +155,15 @@ export class CartService {
     if (coupon && priced.discountCents === 0) throw noDiscountError();
 
     return {
+      paymentMethods: sellers.every(({ seller }) => seller.acceptsPix)
+        ? ["credit_card", "pix"]
+        : ["credit_card"],
       packages: priced.packages.map((pkg, index) => {
         const { seller, group, options, chosen } = sellers[index]!;
         return {
           ...pkg,
           sellerName: seller.name,
+          acceptsPix: seller.acceptsPix,
           lines: group.lines,
           weightGrams: group.weightGrams,
           shippingService: chosen.service,

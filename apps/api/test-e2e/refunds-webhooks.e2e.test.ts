@@ -305,6 +305,21 @@ describe("estornos e webhooks idempotentes (E2E)", () => {
         where: { orderId: order.id, type: "payment.paid" },
       });
       expect(events).toHaveLength(1);
+
+      // Linha do tempo do pedido: o que chegou e o que foi ignorado.
+      const timeline = await prisma.orderEvent.findMany({
+        where: { orderId: order.id, type: { startsWith: "webhook." } },
+        orderBy: { createdAt: "asc" },
+      });
+      expect(
+        timeline.map((event) => [
+          event.type,
+          (event.data as { eventId: string }).eventId,
+        ]),
+      ).toEqual([
+        ["webhook.processed", delivered.id],
+        ["webhook.duplicate", delivered.id],
+      ]);
     });
 
     it("o mesmo evento entregue ao mesmo tempo só tem efeito uma vez", async () => {

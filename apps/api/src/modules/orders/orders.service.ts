@@ -4,6 +4,7 @@ import { add, cents, ZERO } from "@checkout-demo/shared";
 import { ENV } from "../../config/config.module";
 import type { Env } from "../../config/env";
 import { ConflictError, NotFoundError } from "../../common/domain-errors";
+import { BusinessRuleError } from "../../common/business-rule.error";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import { GatewayRegistry } from "../../payments/gateway.registry";
@@ -451,6 +452,17 @@ export class OrdersService {
     idempotencyKey: string,
   ): Promise<string | null> {
     const cart = await this.cart.price(input);
+    if (!cart.paymentMethods.includes(input.paymentMethod)) {
+      const without = cart.packages
+        .filter((pkg) => !pkg.acceptsPix)
+        .map((pkg) => pkg.sellerName)
+        .join(", ");
+      throw new BusinessRuleError(
+        422,
+        "payment_method_unavailable",
+        `Pix indisponível neste carrinho (${without} não aceita Pix); pague com cartão`,
+      );
+    }
     if (input.shipping.quoteId) {
       await this.cart.assertQuote(input.shipping.quoteId, cart);
     }

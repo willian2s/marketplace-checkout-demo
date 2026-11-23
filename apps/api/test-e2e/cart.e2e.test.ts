@@ -452,4 +452,58 @@ describe("carrinho, frete e cupom (E2E)", () => {
       expect(otherStore.body.code).toBe("coupon_not_eligible");
     });
   });
+
+  describe("meios de pagamento por vendedor", () => {
+    const WITH_SEBO = [
+      { productId: "prod-camiseta", quantity: 1 },
+      { productId: "prod-livro", quantity: 1 },
+    ];
+
+    it("oferece Pix só quando todos os vendedores do carrinho aceitam", async () => {
+      const both = (
+        await quote({
+          items: TWO_SELLERS,
+          shipping: { zipCode: TEST_ZIP_CODE },
+        }).expect(200)
+      ).body;
+      expect(both.paymentMethods).toEqual(["credit_card", "pix"]);
+
+      const withSebo = (
+        await quote({
+          items: WITH_SEBO,
+          shipping: { zipCode: TEST_ZIP_CODE },
+        }).expect(200)
+      ).body;
+      expect(withSebo.paymentMethods).toEqual(["credit_card"]);
+      expect(
+        withSebo.packages.map(
+          (pkg: { sellerId: string; acceptsPix: boolean }) => [
+            pkg.sellerId,
+            pkg.acceptsPix,
+          ],
+        ),
+      ).toEqual([
+        [AURORA, true],
+        ["seller-rio-doce", false],
+      ]);
+    });
+
+    it("recusa Pix num carrinho com vendedor que não aceita, sem criar pedido", async () => {
+      const response = await postOrder(app, {
+        items: WITH_SEBO,
+        paymentMethod: "pix",
+        buyerEmail: "comprador@example.com",
+        shipping: { zipCode: TEST_ZIP_CODE },
+      }).expect(422);
+      expect(response.body).toMatchObject({
+        code: "payment_method_unavailable",
+        message:
+          "Pix indisponível neste carrinho (Sebo Rio Doce não aceita Pix); pague com cartão",
+      });
+      expect(await prisma.order.count()).toBe(0);
+
+      // Com cartão, o mesmo carrinho passa.
+      await postOrder(app, cardOrder(WITH_SEBO)).expect(201);
+    });
+  });
 });

@@ -30,9 +30,11 @@ export function toCartView(cart: Cart) {
     discountCents: cart.discountCents,
     totalCents: cart.totalCents,
     coupon: cart.coupon,
+    paymentMethods: cart.paymentMethods,
     packages: cart.packages.map((pkg) => ({
       sellerId: pkg.sellerId,
       sellerName: pkg.sellerName,
+      acceptsPix: pkg.acceptsPix,
       lines: pkg.lines,
       itemsCents: pkg.itemsCents,
       weightGrams: pkg.weightGrams,
