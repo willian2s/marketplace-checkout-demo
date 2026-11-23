@@ -4,3 +4,6 @@ dist
 coverage
 apps/api/src/generated
 package-lock.json
+.next-e2e
+test-results
+playwright-report

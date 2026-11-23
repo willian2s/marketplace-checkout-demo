@@ -1,26 +1,64 @@
 @import "tailwindcss";
 
+/*
+ * Tokens de cor do checkout. Claro por padrão, escuro pela preferência do
+ * sistema. Os pares de texto e fundo têm contraste WCAG AA (4,5:1).
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --surface-muted: #f0f0ed;
+  --border: #c9c9c3;
+  --text: #1c1c1a;
+  --text-muted: #55554f;
+  --accent: #1f5f8b;
+  --accent-hover: #174a6d;
+  --accent-text: #ffffff;
+  --success: #1d6b3a;
+  --success-bg: #e5f3ea;
+  --danger: #a3261f;
+  --danger-bg: #fbe9e7;
+  --warning: #6f4600;
+  --warning-bg: #fff3d6;
+  --banner-bg: #2b2b28;
+  --banner-text: #f7f7f5;
+  --focus: #1f5f8b;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #121211;
+    --surface: #1c1c1a;
+    --surface-muted: #252522;
+    --border: #45453f;
+    --text: #ededea;
+    --text-muted: #b4b4ad;
+    --accent: #7cb8e4;
+    --accent-hover: #a3cdec;
+    --accent-text: #0f2333;
+    --success: #7fd19b;
+    --success-bg: #173322;
+    --danger: #f2948c;
+    --danger-bg: #3a1a17;
+    --warning: #f0c56a;
+    --warning-bg: #33280f;
+    --banner-bg: #ededea;
+    --banner-text: #1c1c1a;
+    --focus: #7cb8e4;
   }
 }
 
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
