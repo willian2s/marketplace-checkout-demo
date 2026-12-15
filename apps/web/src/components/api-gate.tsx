@@ -6,14 +6,20 @@ import { api } from "@/lib/api";
 import { Button } from "./ui";
 
 const RETRY_MS = 3_000;
+/**
+ * O Render não recusa a requisição enquanto acorda a API: segura a conexão
+ * até ela subir. Resposta mais lenta que isto já é a API acordando.
+ */
+const SLOW_MS = 3_000;
 /** O Render gratuito leva cerca de 1 minuto para acordar a API. */
 const GIVE_UP_AFTER_MS = 120_000;
 
 type GateState = "checking" | "waking" | "ready" | "down";
 
 /**
- * Mostra "Acordando a demonstração" enquanto a API não responde, em vez de
- * um erro: a API hiberna depois de um tempo parada (spec 027, seção 10).
+ * Mostra "Acordando a demonstração" enquanto a API não responde, ou demora a
+ * responder, em vez de um erro: a API hiberna depois de um tempo parada
+ * (spec 027, seção 10).
  */
 export function ApiGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<GateState>("checking");
@@ -23,14 +29,21 @@ export function ApiGate({ children }: { children: ReactNode }) {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const startedAt = Date.now();
+    const slow = setTimeout(() => {
+      if (!cancelled) {
+        setState((current) => (current === "checking" ? "waking" : current));
+      }
+    }, SLOW_MS);
 
     async function check(): Promise<void> {
       try {
         await api.health();
+        clearTimeout(slow);
         if (!cancelled) setState("ready");
       } catch {
         if (cancelled) return;
         if (Date.now() - startedAt > GIVE_UP_AFTER_MS) {
+          clearTimeout(slow);
           setState("down");
           return;
         }
@@ -41,6 +54,7 @@ export function ApiGate({ children }: { children: ReactNode }) {
     void check();
     return () => {
       cancelled = true;
+      clearTimeout(slow);
       if (timer) clearTimeout(timer);
     };
   }, [attempt]);
