@@ -18,6 +18,7 @@ import {
 import type { CardData } from "@/lib/card-tokenizer";
 import { cart, useCart } from "@/lib/cart-store";
 import { formatMoney, SHIPPING_LABELS } from "@/lib/format";
+import { orderHistory } from "@/lib/order-history";
 import { useCatalog } from "@/lib/use-catalog";
 import { useQuote } from "@/lib/use-quote";
 import {
@@ -177,6 +178,7 @@ export function Checkout() {
         return;
       }
       cart.clear();
+      orderHistory.add(order.id);
       router.push(`/pedidos/${order.id}`);
     } catch (err) {
       const apiError = err instanceof ApiError ? err : null;

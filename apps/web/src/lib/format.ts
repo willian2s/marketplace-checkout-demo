@@ -54,6 +54,16 @@ export const ORDER_STATUS_LABELS: Record<string, string> = {
   refunded: "Estornado",
 };
 
+/** Tom do selo de estado do pedido. */
+export function orderStatusTone(
+  status: string,
+): "info" | "success" | "warning" | "danger" {
+  if (["payment_failed", "canceled"].includes(status)) return "danger";
+  if (["captured", "paid", "settled"].includes(status)) return "success";
+  if (["partially_refunded", "refunded"].includes(status)) return "warning";
+  return "info";
+}
+
 export const SUB_ORDER_STATUS_LABELS: Record<string, string> = {
   awaiting_payment: "Aguardando pagamento",
   awaiting_acceptance: "Aguardando o vendedor",

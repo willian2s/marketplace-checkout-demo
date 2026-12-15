@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { useCart } from "@/lib/cart-store";
-import { BrandMark, CartIcon, StoreIcon } from "./icons";
+import { BagIcon, BrandMark, CartIcon, StoreIcon } from "./icons";
 
 function isActive(pathname: string | null, href: string): boolean {
   if (pathname === null) return false;
@@ -12,7 +12,7 @@ function isActive(pathname: string | null, href: string): boolean {
 }
 
 const linkClass =
-  "inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium hover:bg-(--surface-muted) aria-[current=page]:text-(--accent)";
+  "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full px-2.5 text-sm sm:px-3 font-medium hover:bg-(--surface-muted) aria-[current=page]:text-(--accent)";
 
 function NavLinks({ pathname }: { pathname: string | null }) {
   const count = useCart().reduce((total, item) => total + item.quantity, 0);
@@ -30,6 +30,16 @@ function NavLinks({ pathname }: { pathname: string | null }) {
       </li>
       <li>
         <Link
+          href="/pedidos"
+          aria-current={isActive(pathname, "/pedidos") ? "page" : undefined}
+          className={linkClass}
+        >
+          <BagIcon className="size-5" />
+          <span className="sr-only sm:not-sr-only">Meus pedidos</span>
+        </Link>
+      </li>
+      <li>
+        <Link
           href="/vendedor"
           aria-current={isActive(pathname, "/vendedor") ? "page" : undefined}
           className={linkClass}
@@ -42,14 +52,14 @@ function NavLinks({ pathname }: { pathname: string | null }) {
         <Link
           href="/checkout"
           aria-current={cartActive ? "page" : undefined}
-          className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors ${
+          className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-semibold transition-colors sm:px-4 ${
             cartActive
               ? "border-(--accent) bg-(--accent-soft) text-(--accent)"
               : "border-(--border-strong) hover:bg-(--surface-muted)"
           }`}
         >
           <CartIcon className="size-5" />
-          Carrinho
+          <span className="sr-only sm:not-sr-only">Carrinho</span>
           {count > 0 ? (
             <span
               className="min-w-6 rounded-full bg-(--accent) px-1.5 text-center text-xs leading-6 text-(--accent-text) tabular-nums"

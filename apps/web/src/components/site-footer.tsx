@@ -28,6 +28,9 @@ export function SiteFooter() {
           <Link href="/checkout" className={linkClass}>
             Carrinho
           </Link>
+          <Link href="/pedidos" className={linkClass}>
+            Meus pedidos
+          </Link>
           <Link href="/vendedor" className={linkClass}>
             Painel do vendedor
           </Link>

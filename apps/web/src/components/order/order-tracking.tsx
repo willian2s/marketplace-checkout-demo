@@ -11,6 +11,7 @@ import {
   formatMoney,
   label,
   ORDER_STATUS_LABELS,
+  orderStatusTone,
   PAYMENT_LABELS,
   PAYOUT_STATUS_LABELS,
   SHIPPING_LABELS,
@@ -35,13 +36,6 @@ import { PixPanel } from "./pix-panel";
 const POLL_MS = 3_000;
 /** Pedido nestes estados não muda mais sozinho: para de consultar. */
 const FINAL = new Set(["canceled", "payment_failed", "refunded"]);
-
-function statusTone(status: string) {
-  if (["payment_failed", "canceled"].includes(status)) return "danger";
-  if (["captured", "paid", "settled"].includes(status)) return "success";
-  if (["partially_refunded", "refunded"].includes(status)) return "warning";
-  return "info";
-}
 
 /** Acompanhamento do pedido, com o estado de cada subpedido. */
 export function OrderTracking() {
@@ -124,7 +118,7 @@ export function OrderTracking() {
             Pedido {order.id.slice(0, 8)}
           </h1>
           <div className="flex flex-wrap items-center gap-2" aria-live="polite">
-            <Badge tone={statusTone(order.status)}>
+            <Badge tone={orderStatusTone(order.status)}>
               {label(ORDER_STATUS_LABELS, order.status)}
             </Badge>
             <span className="text-sm text-(--text-muted)">
