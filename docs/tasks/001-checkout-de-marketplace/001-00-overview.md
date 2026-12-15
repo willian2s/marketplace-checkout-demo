@@ -236,3 +236,6 @@ used_count + 1 WHERE ... used_count < max_uses`: a trava da linha faz o
     `X-Forwarded-For` bloqueado.
   - Conferência visual de vitrine, checkout, pedido, "Meus pedidos" e
     painel em desktop e mobile, claro e escuro, sem erros no console.
+  - Tela de espera com a API hibernada, depois de 21 minutos sem acesso:
+    "Acordando a demonstração" em desktop e mobile, claro e escuro, e a
+    vitrine carregou sozinha em cerca de 63 s, sem erros no console.
