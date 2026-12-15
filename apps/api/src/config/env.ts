@@ -70,6 +70,14 @@ const envSchema = z
     /** Protege o endpoint das tarefas periódicas (chamado por agendamento externo). */
     JOBS_SECRET: z.string().min(32),
     /**
+     * Libera `POST /internal/jobs/cleanup`, que apaga todos os pedidos da
+     * demonstração pública. Desligado por padrão; só vale com o gateway falso.
+     */
+    DEMO_CLEANUP_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    /**
      * Origens do checkout no navegador que podem chamar a API (CORS), separadas
      * por vírgula. Sem valor, nenhuma.
      */
