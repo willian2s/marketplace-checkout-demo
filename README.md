@@ -29,16 +29,18 @@ npm run dev -w @checkout-demo/api
 
 ## Verificações
 
-```bash
-npm run lint
-npm run typecheck
-npm test        # sem nenhuma credencial: usa o gateway falso
-npm run build
+O CI roda na máquina, sem GitHub Actions, e não precisa de credenciais
+(tudo no gateway falso):
 
-# E2E da API com PostgreSQL real (banco checkout_test, criado sozinho)
-docker compose up -d db
-npm run test:e2e -w @checkout-demo/api
+```bash
+npm run ci        # lint, tipos, formatação, testes, build e gitleaks no histórico
+npm run ci:full   # o de cima e os E2E da API e do checkout (sobe o PostgreSQL)
 ```
+
+O `ci:full` sobe o banco com `docker compose` e cria sozinho o banco
+`checkout_test` dos E2E. O gitleaks usa o binário local, se houver, ou a
+imagem oficial no Docker; falsos positivos conferidos ficam em
+`.gitleaksignore`. Rode o `ci:full` antes de cada push.
 
 ## Sandbox do Asaas
 

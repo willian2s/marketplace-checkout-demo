@@ -28,4 +28,11 @@ export default tseslint.config(
     files: ["apps/api/src/**/*.ts"],
     rules: { "@typescript-eslint/consistent-type-imports": "off" },
   },
+  {
+    // Scripts de linha de comando da raiz (ex.: CI local), rodados pelo Node.
+    files: ["scripts/**/*.mjs"],
+    languageOptions: {
+      globals: { process: "readonly", console: "readonly" },
+    },
+  },
 );

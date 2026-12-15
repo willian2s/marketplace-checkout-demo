@@ -16,7 +16,9 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "ci": "node scripts/ci.mjs",
+    "ci:full": "node scripts/ci.mjs --full"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

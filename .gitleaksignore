@@ -1,0 +1,5 @@
+# Falsos positivos conferidos em 2026-12-15: valores de exemplo do
+# .env.example e segredo fixo dos testes do gateway falso, não segredos reais.
+3319250e260024be4e6b45af66a0ab02ab6caeb0:.env.example:generic-api-key:26
+a7ef8ebca269d60a49461ce7d8d2a2a0b22c5ef9:apps/api/test/payments/fake-webhook-dispatcher.test.ts:generic-api-key:8
+cb4cbfd2ce80dd81bbb9b808dba3ab5dc53de4c1:apps/api/test/payments/fake-gateway.test.ts:generic-api-key:19
