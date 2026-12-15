@@ -3,8 +3,9 @@
  * CI local: as mesmas verificações de um pipeline, rodadas na máquina.
  *
  *   npm run ci        lint, tipos, formatação, testes, build e gitleaks
- *   npm run ci:full   tudo isso e os E2E da API e do checkout (sobe o
- *                     PostgreSQL do docker compose)
+ *   npm run ci:full   tudo isso, a imagem da API (como no Render, sem .env)
+ *                     e os E2E da API e do checkout (sobe o PostgreSQL do
+ *                     docker compose)
  *
  * Para na primeira etapa que falhar e mostra o tempo de cada uma. Não precisa
  * de nenhuma credencial: tudo roda no gateway falso.
@@ -72,6 +73,21 @@ if (full) {
         "-d",
         "--wait",
         "db",
+      ],
+    ],
+    // O Render monta a imagem a partir do Git, sem nenhum .env: o
+    // .dockerignore garante o mesmo aqui.
+    [
+      "Imagem da API (docker build)",
+      [
+        "docker",
+        "build",
+        "--quiet",
+        "--file",
+        "apps/api/Dockerfile",
+        "--tag",
+        "checkout-demo-api:ci",
+        ".",
       ],
     ],
     ["E2E da API", ["npm", "run", "test:e2e", "-w", "@checkout-demo/api"]],

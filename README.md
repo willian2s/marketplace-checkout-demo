@@ -130,7 +130,7 @@ O CI roda na máquina, sem GitHub Actions, e não precisa de credenciais
 
 ```bash
 npm run ci        # lint, tipos, formatação, testes, build e gitleaks no histórico
-npm run ci:full   # o de cima e os E2E da API e do checkout (sobe o PostgreSQL)
+npm run ci:full   # o de cima, a imagem da API e os E2E (sobe o PostgreSQL)
 ```
 
 O `ci:full` sobe o banco com `docker compose` e cria sozinho o banco

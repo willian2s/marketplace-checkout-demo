@@ -1,0 +1,13 @@
+# Só o código entra na imagem: nada de segredos locais nem artefatos de build.
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/dist
+**/.next
+**/.next-e2e
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+.git
+apps/web

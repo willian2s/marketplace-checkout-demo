@@ -31,7 +31,10 @@ Node.js 24 (`.nvmrc`) e npm 11. Sem credenciais: tudo roda no gateway falso.
   `npm run db:seed -w @checkout-demo/api`.
 - `npm run dev -w @checkout-demo/api` / `npm run dev -w @checkout-demo/web`.
 - `npm run ci`: lint, tipos, formatação, testes, build e gitleaks no
-  histórico. `npm run ci:full`: o mesmo e os E2E da API e do web.
+  histórico. `npm run ci:full`: o mesmo, a imagem Docker da API e os E2E.
+
+A imagem da API nunca leva `.env` (`.dockerignore`) e não pode depender de
+variável de ambiente no build: o Render monta a partir do Git.
 
 Deploy da demonstração: `render.yaml` (API no Render) e
 `apps/web/vercel.json` (checkout e cron da limpeza diária na Vercel), com o
