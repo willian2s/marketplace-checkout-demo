@@ -16,6 +16,10 @@ demonstração. Monorepo npm com três workspaces:
   a versão do Next tem mudanças em relação ao que você conhece.
 - `packages/shared` (`@checkout-demo/shared`): dinheiro em centavos,
   cartões de teste e envelope do cartão cifrado, usados pela API e pelo web.
+- `docs/specs/` e `docs/tasks/`: specs numeradas (`NNN-nome.md`) e uma
+  pasta por spec com `NNN-00-overview.md` e uma tarefa por arquivo
+  (`NNN-01-...`). Conclusões, decisões, descobertas e validação ficam só no
+  overview; os arquivos das tarefas não mudam depois de escritos.
 - `docs/adr/`: decisões de arquitetura. Uma decisão nova ou que mude uma
   antiga ganha um ADR curto (contexto, decisão, consequências) e entra no
   índice.

@@ -121,6 +121,9 @@ subpedidos, e a página do pedido mostra a linha do tempo dos eventos.
   Next.js.
 - `packages/shared`: dinheiro em centavos, cartões de teste e o envelope do
   cartão cifrado, usados pelos dois lados.
+- `docs/specs/` e `docs/tasks/`: a especificação do projeto e as tarefas
+  em que ela foi dividida, com as decisões, descobertas e validação de cada
+  uma no overview.
 - `docs/adr/`: decisões de arquitetura.
 
 ## Verificações
@@ -139,6 +142,11 @@ imagem oficial no Docker; falsos positivos conferidos ficam em
 `.gitleaksignore`. Rode o `ci:full` antes de cada push. Os E2E do checkout usam as
 portas 3100 e 3101; se estiverem ocupadas, troque com `WEB_E2E_PORT` e
 `WEB_E2E_API_PORT`.
+
+O Dependabot (`.github/dependabot.yml`) abre, uma vez por mês, PRs de
+atualização do npm: versões menores e correções juntas, versões maiores
+uma por PR. Como não há CI no GitHub, rode o `ci:full` no branch do PR
+antes de juntar.
 
 ## Sandbox do Asaas
 
@@ -207,6 +215,13 @@ chama `/api/cron/cleanup`, que acorda a API e apaga os pedidos, zera o uso
 dos cupons e reaplica o catálogo. A API limita as requisições por IP (10 pedidos,
 60 outras escritas e 300 leituras por minuto) e responde 429 com
 `Retry-After` acima disso.
+
+Os planos gratuitos cobrem a demonstração com folga (conferidos em
+15/12/2026): o Render dá 750 horas de instância por mês e não conta o
+tempo hibernado; o Neon suspende o banco depois de 5 minutos parado e
+oferece 100 CU-horas, 1 GB de armazenamento e 5 GB de tráfego por mês; a
+Vercel Hobby aceita cron de no máximo uma vez por dia, com precisão de uma
+hora, e funções de até 300 s.
 
 ## Origem do código
 
