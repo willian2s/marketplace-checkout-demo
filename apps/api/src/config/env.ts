@@ -73,6 +73,20 @@ const envSchema = z
      * Libera `POST /internal/jobs/cleanup`, que apaga todos os pedidos da
      * demonstração pública. Desligado por padrão; só vale com o gateway falso.
      */
+    /**
+     * Limite de requisições por IP (`src/common/rate-limit.ts`). Ligado na
+     * demonstração pública; desligado por padrão para os testes.
+     */
+    RATE_LIMIT_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    /**
+     * Quantos proxies confiáveis ficam na frente da API (`trust proxy` do
+     * Express): com 1, o IP do cliente é o último do X-Forwarded-For, o que o
+     * proxy acrescentou. 0 ignora o cabeçalho (acesso direto).
+     */
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
     DEMO_CLEANUP_ENABLED: z
       .enum(["true", "false"])
       .default("false")

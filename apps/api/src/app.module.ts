@@ -1,4 +1,9 @@
-import { Module } from "@nestjs/common";
+import {
+  type MiddlewareConsumer,
+  Module,
+  type NestModule,
+} from "@nestjs/common";
+import { RateLimitMiddleware } from "./common/rate-limit";
 import { ConfigModule } from "./config/config.module";
 import { HealthController } from "./health/health.controller";
 import { CartModule } from "./modules/cart/cart.module";
@@ -28,4 +33,8 @@ import { PrismaModule } from "./prisma/prisma.module";
   ],
   controllers: [HealthController],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RateLimitMiddleware).forRoutes("*path");
+  }
+}

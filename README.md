@@ -204,7 +204,9 @@ A API hiberna depois de 15 minutos sem requisição e leva cerca de 1 minuto
 para acordar; o checkout mostra "Acordando a demonstração" enquanto isso.
 Uma vez por dia (entre 3h e 4h no horário de Brasília), o cron da Vercel
 chama `/api/cron/cleanup`, que acorda a API e apaga os pedidos, zera o uso
-dos cupons e reaplica o catálogo.
+dos cupons e reaplica o catálogo. A API limita as requisições por IP (10 pedidos,
+60 outras escritas e 300 leituras por minuto) e responde 429 com
+`Retry-After` acima disso.
 
 ## Origem do código
 

@@ -59,6 +59,12 @@ services:
       # Libera POST /internal/jobs/cleanup (só com o gateway falso).
       - key: DEMO_CLEANUP_ENABLED
         value: "true"
+      # Limite por IP (src/common/rate-limit.ts). O proxy do Render acrescenta
+      # o IP do visitante ao fim do X-Forwarded-For: 1 proxy confiável.
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      - key: TRUST_PROXY_HOPS
+        value: "1"
       # Prazo de aceite de um marketplace de verdade (48 h): na demonstração,
       # o próprio visitante responde como vendedor.
       - key: ACCEPTANCE_WINDOW_MINUTES
