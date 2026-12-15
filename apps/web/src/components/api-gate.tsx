@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "@/lib/api";
 import { REPOSITORY_URL } from "@/lib/config";
-import { Button, buttonClass } from "./ui";
+import { Button, buttonClass, displayClass } from "./ui";
 
 const RETRY_MS = 3_000;
 /**
@@ -97,7 +97,7 @@ export function ApiGate({ children }: { children: ReactNode }) {
             <p className="text-sm font-medium text-(--danger)">
               Sem resposta depois de 2 minutos
             </p>
-            <h1 className="text-2xl font-semibold tracking-tight">
+            <h1 className={`${displayClass} text-3xl font-semibold`}>
               A demonstração não respondeu
             </h1>
             <p className="text-(--text-muted)">
@@ -150,7 +150,7 @@ function Waking() {
           </span>
           Ligando o servidor
         </p>
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className={`${displayClass} text-3xl font-semibold`}>
           Acordando a demonstração
         </h1>
         <p className="text-(--text-muted)">
