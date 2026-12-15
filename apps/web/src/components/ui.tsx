@@ -13,6 +13,11 @@ const BUTTON_STYLES: Record<ButtonVariant, string> = {
     "bg-(--surface) text-(--danger) border-(--danger) hover:bg-(--danger-bg)",
 };
 
+/** Classes do botão, também para um link com cara de botão. */
+export function buttonClass(variant: ButtonVariant = "primary"): string {
+  return `inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-md border px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${BUTTON_STYLES[variant]}`;
+}
+
 export function Button({
   variant = "primary",
   className = "",
@@ -22,7 +27,7 @@ export function Button({
     <button
       type="button"
       {...props}
-      className={`inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-md border px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${BUTTON_STYLES[variant]} ${className}`}
+      className={`${buttonClass(variant)} ${className}`}
     />
   );
 }

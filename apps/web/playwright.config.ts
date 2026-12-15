@@ -4,8 +4,9 @@ import { defineConfig, devices } from "@playwright/test";
  * E2E do checkout: sobe a API (gateway falso, banco próprio `_test`) e o
  * Next.js em portas próprias, para não brigar com o ambiente de trabalho.
  */
-const WEB_PORT = 3100;
-const API_PORT = 3101;
+// Outra porta, se estas estiverem ocupadas: WEB_E2E_PORT e WEB_E2E_API_PORT.
+const WEB_PORT = Number(process.env.WEB_E2E_PORT ?? 3100);
+const API_PORT = Number(process.env.WEB_E2E_API_PORT ?? 3101);
 const DATABASE_URL =
   process.env.WEB_E2E_DATABASE_URL ??
   "postgresql://checkout:checkout@localhost:5433/checkout_web_test";

@@ -136,7 +136,9 @@ npm run ci:full   # o de cima e os E2E da API e do checkout (sobe o PostgreSQL)
 O `ci:full` sobe o banco com `docker compose` e cria sozinho o banco
 `checkout_test` dos E2E. O gitleaks usa o binário local, se houver, ou a
 imagem oficial no Docker; falsos positivos conferidos ficam em
-`.gitleaksignore`. Rode o `ci:full` antes de cada push.
+`.gitleaksignore`. Rode o `ci:full` antes de cada push. Os E2E do checkout usam as
+portas 3100 e 3101; se estiverem ocupadas, troque com `WEB_E2E_PORT` e
+`WEB_E2E_API_PORT`.
 
 ## Sandbox do Asaas
 

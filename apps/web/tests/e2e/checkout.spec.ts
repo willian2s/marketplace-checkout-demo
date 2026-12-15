@@ -154,3 +154,28 @@ test("painel do vendedor: um aceita, outro recusa e só o aceito é cobrado", as
       .getByText("Recusado pelo vendedor"),
   ).toBeVisible();
 });
+
+test("do pedido ao painel: responde como o vendedor, com o pedido em destaque", async ({
+  page,
+}) => {
+  await addToCart(page, PRODUCTS.camiseta);
+  await startCheckout(page);
+  await useTestCard(page, "Aprovado");
+  await payButton(page).click();
+  await expect(page).toHaveURL(/\/pedidos\//);
+  const orderId = page.url().split("/pedidos/")[1]!;
+
+  await page
+    .getByRole("link", { name: "Responder como Ateliê Aurora" })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(`/vendedor\\?vendedor=seller-aurora&pedido=${orderId}`),
+  );
+  const highlighted = page.getByRole("article").first();
+  await expect(
+    highlighted.getByText("Pedido que você acabou de fazer"),
+  ).toBeVisible();
+  await expect(highlighted).toContainText(orderId.slice(0, 8));
+  await highlighted.getByRole("button", { name: "Aceitar" }).click();
+  await expect(page.getByText("Pedido aceito.")).toBeVisible();
+});

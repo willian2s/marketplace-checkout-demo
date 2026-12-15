@@ -34,6 +34,8 @@ export function SellerPanel() {
   const { sellers } = useCatalog();
   const sellerId = searchParams.get("vendedor") ?? sellers?.[0]?.id ?? null;
   const seller = sellers?.find((item) => item.id === sellerId) ?? null;
+  /** Pedido de onde o comprador veio (`?pedido=`): aparece primeiro, destacado. */
+  const highlightedOrderId = searchParams.get("pedido");
 
   const [subOrders, setSubOrders] = useState<SellerSubOrder[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -145,135 +147,155 @@ export function SellerPanel() {
         </p>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
-          {subOrders.map((subOrder) => {
-            const charged = CHARGED.has(subOrder.orderStatus);
-            const payoutOpen =
-              subOrder.payoutAvailableAt !== null &&
-              new Date(subOrder.payoutAvailableAt) <= new Date();
-            const isBusy = (action: Action) =>
-              busy === `${subOrder.id}:${action}`;
-            return (
-              <li key={subOrder.id}>
-                <Card as="article" className="flex h-full flex-col gap-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="font-medium">
-                      <Link
-                        href={`/pedidos/${subOrder.orderId}`}
-                        className="underline underline-offset-2"
+          {[...subOrders]
+            .sort(
+              (a, b) =>
+                Number(b.orderId === highlightedOrderId) -
+                Number(a.orderId === highlightedOrderId),
+            )
+            .map((subOrder) => {
+              const highlighted = subOrder.orderId === highlightedOrderId;
+              const charged = CHARGED.has(subOrder.orderStatus);
+              const payoutOpen =
+                subOrder.payoutAvailableAt !== null &&
+                new Date(subOrder.payoutAvailableAt) <= new Date();
+              const isBusy = (action: Action) =>
+                busy === `${subOrder.id}:${action}`;
+              return (
+                <li key={subOrder.id}>
+                  <Card
+                    as="article"
+                    className={`flex h-full flex-col gap-3 ${
+                      highlighted ? "ring-2 ring-(--accent)" : ""
+                    }`}
+                    aria-current={highlighted ? "true" : undefined}
+                  >
+                    {highlighted ? (
+                      <p className="text-sm font-medium text-(--accent)">
+                        Pedido que você acabou de fazer
+                      </p>
+                    ) : null}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="font-medium">
+                        <Link
+                          href={`/pedidos/${subOrder.orderId}`}
+                          className="underline underline-offset-2"
+                        >
+                          Pedido {subOrder.orderId.slice(0, 8)}
+                        </Link>
+                      </h2>
+                      <Badge
+                        tone={
+                          subOrder.status === "accepted"
+                            ? "success"
+                            : subOrder.status === "awaiting_acceptance"
+                              ? "warning"
+                              : "danger"
+                        }
                       >
-                        Pedido {subOrder.orderId.slice(0, 8)}
-                      </Link>
-                    </h2>
-                    <Badge
-                      tone={
-                        subOrder.status === "accepted"
-                          ? "success"
-                          : subOrder.status === "awaiting_acceptance"
-                            ? "warning"
-                            : "danger"
-                      }
-                    >
-                      {label(SUB_ORDER_STATUS_LABELS, subOrder.status)}
-                    </Badge>
-                  </div>
-                  <ul className="text-sm">
-                    {subOrder.items.map((item) => (
-                      <li key={item.name}>
-                        {item.quantity} × {item.name}
-                      </li>
-                    ))}
-                  </ul>
-                  <dl className="flex flex-col gap-1">
-                    <AmountRow
-                      label={`Frete (${label(SHIPPING_LABELS, subOrder.shippingService)})`}
-                      value={formatMoney(subOrder.shippingCents)}
-                    />
-                    <AmountRow
-                      label="Você recebe"
-                      value={formatMoney(subOrder.sellerCents)}
-                      strong
-                    />
-                    {subOrder.refundedSellerCents > 0 ? (
+                        {label(SUB_ORDER_STATUS_LABELS, subOrder.status)}
+                      </Badge>
+                    </div>
+                    <ul className="text-sm">
+                      {subOrder.items.map((item) => (
+                        <li key={item.name}>
+                          {item.quantity} × {item.name}
+                        </li>
+                      ))}
+                    </ul>
+                    <dl className="flex flex-col gap-1">
                       <AmountRow
-                        label="Estornado da sua parte"
-                        value={`− ${formatMoney(subOrder.refundedSellerCents)}`}
+                        label={`Frete (${label(SHIPPING_LABELS, subOrder.shippingService)})`}
+                        value={formatMoney(subOrder.shippingCents)}
                       />
-                    ) : null}
-                  </dl>
-                  <p className="text-xs text-(--text-muted)">
-                    {subOrder.status === "awaiting_acceptance" &&
-                    subOrder.acceptanceDeadline
-                      ? `Responda até ${formatDateTime(subOrder.acceptanceDeadline)}`
-                      : null}
-                    {subOrder.deliveredAt
-                      ? `Entregue em ${formatDate(subOrder.deliveredAt)}`
-                      : subOrder.shippedAt
-                        ? `Enviado em ${formatDate(subOrder.shippedAt)}`
+                      <AmountRow
+                        label="Você recebe"
+                        value={formatMoney(subOrder.sellerCents)}
+                        strong
+                      />
+                      {subOrder.refundedSellerCents > 0 ? (
+                        <AmountRow
+                          label="Estornado da sua parte"
+                          value={`− ${formatMoney(subOrder.refundedSellerCents)}`}
+                        />
+                      ) : null}
+                    </dl>
+                    <p className="text-xs text-(--text-muted)">
+                      {subOrder.status === "awaiting_acceptance" &&
+                      subOrder.acceptanceDeadline
+                        ? `Responda até ${formatDateTime(subOrder.acceptanceDeadline)}`
                         : null}
-                    {subOrder.payoutBySplit
-                      ? " · Recebe pelo split da cobrança, direto na carteira"
-                      : subOrder.payout
-                        ? ` · ${label(PAYOUT_STATUS_LABELS, subOrder.payout.status)}`
-                        : subOrder.payoutAvailableAt
-                          ? ` · Repasse liberado a partir de ${formatDate(subOrder.payoutAvailableAt)}`
+                      {subOrder.deliveredAt
+                        ? `Entregue em ${formatDate(subOrder.deliveredAt)}`
+                        : subOrder.shippedAt
+                          ? `Enviado em ${formatDate(subOrder.shippedAt)}`
                           : null}
-                  </p>
+                      {subOrder.payoutBySplit
+                        ? charged
+                          ? " · Recebe pelo split da cobrança, direto na carteira"
+                          : null
+                        : subOrder.payout
+                          ? ` · ${label(PAYOUT_STATUS_LABELS, subOrder.payout.status)}`
+                          : subOrder.payoutAvailableAt
+                            ? ` · Repasse liberado a partir de ${formatDate(subOrder.payoutAvailableAt)}`
+                            : null}
+                    </p>
 
-                  <div className="mt-auto flex flex-wrap gap-2">
-                    {subOrder.status === "awaiting_acceptance" ? (
-                      <>
+                    <div className="mt-auto flex flex-wrap gap-2">
+                      {subOrder.status === "awaiting_acceptance" ? (
+                        <>
+                          <Button
+                            onClick={() => run(subOrder, "accept")}
+                            disabled={busy !== null}
+                          >
+                            {isBusy("accept") ? "Aceitando…" : "Aceitar"}
+                          </Button>
+                          <Button
+                            variant="danger"
+                            onClick={() => run(subOrder, "decline")}
+                            disabled={busy !== null}
+                          >
+                            {isBusy("decline") ? "Recusando…" : "Recusar"}
+                          </Button>
+                        </>
+                      ) : null}
+                      {subOrder.status === "accepted" &&
+                      charged &&
+                      !subOrder.shippedAt ? (
                         <Button
-                          onClick={() => run(subOrder, "accept")}
+                          variant="secondary"
+                          onClick={() => run(subOrder, "ship")}
                           disabled={busy !== null}
                         >
-                          {isBusy("accept") ? "Aceitando…" : "Aceitar"}
+                          Informar envio
                         </Button>
+                      ) : null}
+                      {subOrder.shippedAt && !subOrder.deliveredAt ? (
                         <Button
-                          variant="danger"
-                          onClick={() => run(subOrder, "decline")}
+                          variant="secondary"
+                          onClick={() => run(subOrder, "deliver")}
                           disabled={busy !== null}
                         >
-                          {isBusy("decline") ? "Recusando…" : "Recusar"}
+                          Simular entrega
                         </Button>
-                      </>
-                    ) : null}
-                    {subOrder.status === "accepted" &&
-                    charged &&
-                    !subOrder.shippedAt ? (
-                      <Button
-                        variant="secondary"
-                        onClick={() => run(subOrder, "ship")}
-                        disabled={busy !== null}
-                      >
-                        Informar envio
-                      </Button>
-                    ) : null}
-                    {subOrder.shippedAt && !subOrder.deliveredAt ? (
-                      <Button
-                        variant="secondary"
-                        onClick={() => run(subOrder, "deliver")}
-                        disabled={busy !== null}
-                      >
-                        Simular entrega
-                      </Button>
-                    ) : null}
-                    {payoutOpen &&
-                    !(
-                      subOrder.payout &&
-                      ACTIVE_PAYOUT.has(subOrder.payout.status)
-                    ) ? (
-                      <Button
-                        onClick={() => run(subOrder, "payout")}
-                        disabled={busy !== null}
-                      >
-                        Pedir repasse
-                      </Button>
-                    ) : null}
-                  </div>
-                </Card>
-              </li>
-            );
-          })}
+                      ) : null}
+                      {payoutOpen &&
+                      !(
+                        subOrder.payout &&
+                        ACTIVE_PAYOUT.has(subOrder.payout.status)
+                      ) ? (
+                        <Button
+                          onClick={() => run(subOrder, "payout")}
+                          disabled={busy !== null}
+                        >
+                          Pedir repasse
+                        </Button>
+                      ) : null}
+                    </div>
+                  </Card>
+                </li>
+              );
+            })}
         </ul>
       )}
     </div>

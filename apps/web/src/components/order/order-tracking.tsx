@@ -16,7 +16,7 @@ import {
   SHIPPING_LABELS,
   SUB_ORDER_STATUS_LABELS,
 } from "@/lib/format";
-import { Alert, AmountRow, Badge, Card } from "../ui";
+import { Alert, AmountRow, Badge, buttonClass, Card } from "../ui";
 import { EventTimeline } from "./event-timeline";
 import { PixPanel } from "./pix-panel";
 
@@ -115,11 +115,8 @@ export function OrderTracking() {
             {order.acceptanceDeadline
               ? ` (prazo: ${formatDateTime(order.acceptanceDeadline)})`
               : ""}
-            . Responda pelo{" "}
-            <Link href="/vendedor" className="underline">
-              painel do vendedor
-            </Link>
-            .
+            . Na demonstração, você responde no lugar de cada vendedor pelos
+            botões abaixo.
           </Alert>
         ) : null}
         {order.status === "payment_failed" ? (
@@ -206,6 +203,18 @@ export function OrderTracking() {
                   />
                 ) : null}
               </dl>
+              <Link
+                href={`/vendedor?vendedor=${subOrder.sellerId}&pedido=${order.id}`}
+                className={`${buttonClass(
+                  subOrder.status === "awaiting_acceptance"
+                    ? "primary"
+                    : "secondary",
+                )} self-start`}
+              >
+                {subOrder.status === "awaiting_acceptance"
+                  ? `Responder como ${subOrder.sellerName}`
+                  : `Ver no painel de ${subOrder.sellerName}`}
+              </Link>
               <p className="text-xs text-(--text-muted)">
                 {subOrder.deliveredAt
                   ? `Entregue em ${formatDate(subOrder.deliveredAt)}`
