@@ -1,0 +1,14 @@
+# Atualizações de dependências do npm (raiz e workspaces, um lockfile só).
+# O CI roda local (scripts/ci.mjs): antes de juntar um PR do Dependabot,
+# rode `npm run ci:full` no branch dele.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      # Correções e versões menores num PR só; versões maiores, um PR cada.
+      minor-and-patch:
+        update-types: [minor, patch]
