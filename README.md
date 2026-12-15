@@ -1,16 +1,93 @@
 # Checkout de marketplace com split
 
-Projeto de demonstração, escrito do zero, de um checkout de marketplace:
-carrinho com vários vendedores, frete e cupom, pagamento com cartão ou Pix,
-split entre plataforma e vendedores, captura só depois do aceite do vendedor,
-estornos, webhooks idempotentes e repasse.
+Checkout de marketplace com vários vendedores num único pagamento: frete por
+vendedor, cupom, cartão ou Pix, split entre plataforma e vendedores, captura
+só depois que cada vendedor aceita, estornos, webhooks idempotentes e
+repasse. API em NestJS com PostgreSQL, checkout em Next.js, gateway falso
+para rodar sem credenciais e adaptador para o sandbox do Asaas.
 
-> Em construção. O README completo (diagramas, decisões e roteiro do sandbox)
-> chega ao fim da primeira versão.
+**Demonstração:** em breve. Nenhum pagamento é real.
+
+## O problema
+
+Num marketplace, o comprador paga uma vez, mas o dinheiro é de várias
+pessoas. Cada vendedor confirma se tem o produto, envia o próprio pacote e
+recebe a parte dele, menos a comissão. No meio do caminho aparecem as
+perguntas que costumam virar bug em produção:
+
+- quando cobrar, se um vendedor pode recusar o pedido depois do pagamento;
+- como dividir frete e desconto sem que alguém fique com valor negativo, e
+  sem perder um centavo no arredondamento;
+- como não cobrar nem estornar duas vezes quando a rede falha ou o provedor
+  reenvia o mesmo webhook;
+- como trocar de provedor de pagamento sem reescrever o domínio.
+
+Este repositório responde a essas perguntas com código testado. As decisões
+estão em [`docs/adr/`](docs/adr/README.md).
+
+## Do carrinho ao repasse
+
+Fluxo com captura adiada (gateway falso): o valor fica reservado no cartão e
+só é cobrado depois que todos os vendedores respondem.
+
+```mermaid
+sequenceDiagram
+    actor C as Comprador
+    participant W as Checkout (Next.js)
+    participant A as API (NestJS)
+    participant G as Gateway
+    actor V as Vendedores
+
+    C->>W: Carrinho, CEP, frete e cupom
+    W->>A: POST /cart/quote
+    A-->>W: Total e divisão por vendedor (calculados no servidor)
+    W->>W: Tokeniza o cartão no navegador
+    W->>A: POST /orders (Idempotency-Key)
+    A->>G: Autoriza o total, sem capturar
+    A-->>W: Pedido "valor reservado", um subpedido por vendedor
+    V->>A: Aceita ou recusa o seu subpedido
+    A->>G: Captura só os aceitos, com o split recalculado
+    G-->>A: Webhook (autenticado e deduplicado)
+    A->>A: Pedido liquidado
+    V->>A: Pede o repasse depois do prazo de liberação
+    A->>G: Transfere a parte do vendedor
+    G-->>A: Webhook de repasse concluído
+```
+
+No Asaas, que não reserva valor no cartão, o cartão é cobrado na hora já com
+o split de cada vendedor, a recusa vira estorno da parte dele e o vendedor
+recebe pelo próprio split, sem repasse separado
+([ADR 9](docs/adr/0009-cobranca-imediata-sem-captura-adiada.md) e
+[ADR 10](docs/adr/0010-split-nativo-no-repasse.md)).
+
+## O split de um pedido de exemplo
+
+Camiseta de R$ 89,90 do Ateliê Aurora (comissão de 12%) e caneca de R$ 64,90
+da Casa Ipê (comissão de 15%), frete econômico de R$ 14,90 para cada pacote e
+o cupom `BEMVINDO10` (10% nos produtos, bancado pela plataforma):
+
+|                                            | Ateliê Aurora |     Casa Ipê |         Total |
+| ------------------------------------------ | ------------: | -----------: | ------------: |
+| Produtos                                   |      R$ 89,90 |     R$ 64,90 |     R$ 154,80 |
+| Frete                                      |      R$ 14,90 |     R$ 14,90 |      R$ 29,80 |
+| Desconto do cupom                          |      −R$ 8,14 |     −R$ 7,34 |     −R$ 15,48 |
+| **Comprador paga**                         |  **R$ 96,66** | **R$ 72,46** | **R$ 169,12** |
+| Comissão (sobre os produtos)               |      R$ 10,79 |      R$ 9,74 |      R$ 20,53 |
+| **Plataforma** (comissão − cupom)          |   **R$ 2,65** |  **R$ 2,40** |   **R$ 5,05** |
+| **Vendedor** (produtos − comissão + frete) |  **R$ 94,01** | **R$ 70,06** | **R$ 164,07** |
+
+- A parte do vendedor é arredondada para baixo e o centavo que sobra fica
+  com a plataforma (R$ 64,90 × 85% = R$ 55,165 → R$ 55,16 para a Casa Ipê).
+- O desconto da plataforma é repartido entre os pacotes na proporção das
+  comissões, pelo método do maior resto, e nunca passa da soma delas.
+- Plataforma + vendedores = R$ 169,12, o total cobrado. As regras estão em
+  [ADR 2](docs/adr/0002-valores-em-centavos.md) e
+  [ADR 4](docs/adr/0004-split-com-frete-e-cupom.md).
 
 ## Rodar localmente
 
-Requer Node.js 24 e Docker.
+Requer Node.js 24, npm 11 e Docker. Sem nenhuma credencial: tudo roda no
+gateway falso.
 
 ```bash
 docker compose up --build   # API em http://localhost:3001 e PostgreSQL na porta 5433
@@ -21,11 +98,30 @@ Para desenvolver fora do Docker:
 ```bash
 npm install
 cp .env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
 docker compose up -d db
 npm run db:migrate -w @checkout-demo/api
 npm run db:seed -w @checkout-demo/api
-npm run dev -w @checkout-demo/api
+npm run dev -w @checkout-demo/api   # http://localhost:3001
+npm run dev -w @checkout-demo/web   # http://localhost:3000
 ```
+
+No checkout, os cartões de teste ficam listados no formulário (aprovado,
+recusado, erro temporário e tempo esgotado), e o Pix tem um botão "Simular
+pagamento". O painel do vendedor (`/vendedor`) aceita ou recusa os
+subpedidos, e a página do pedido mostra a linha do tempo dos eventos.
+
+### Organização
+
+- `apps/api`: API NestJS com Prisma 7 e PostgreSQL, organizada por domínio
+  (`src/modules/`: carrinho, cupons, pedidos, estornos, repasses, webhooks e
+  tarefas periódicas) e pagamentos (`src/payments/`: a porta e os
+  adaptadores falso e Asaas).
+- `apps/web`: checkout, acompanhamento do pedido e painel do vendedor em
+  Next.js.
+- `packages/shared`: dinheiro em centavos, cartões de teste e o envelope do
+  cartão cifrado, usados pelos dois lados.
+- `docs/adr/`: decisões de arquitetura.
 
 ## Verificações
 
@@ -80,6 +176,16 @@ Os testes de contrato (`test/payments/asaas-gateway.test.ts`) rodam sem rede,
 com respostas gravadas do sandbox e sem dados pessoais. Para regravar:
 `npm run asaas:record -w @checkout-demo/api`.
 
+## Origem do código
+
+Todo o código deste repositório foi escrito do zero para esta demonstração,
+a partir de uma especificação própria. Nada foi copiado de projetos de
+clientes ou de empregadores, e os vendedores, produtos e dados são
+fictícios.
+
 ## Licença
 
-MIT. Feito por [Willian Silva](https://www.mwconsulting.dev.br/?utm_source=github&utm_medium=referral&utm_campaign=marketplace-checkout-demo&utm_content=readme), da MWConsulting.
+MIT. Feito por [Willian Silva](https://www.mwconsulting.dev.br/?utm_source=github&utm_medium=referral&utm_campaign=marketplace-checkout-demo&utm_content=readme), da
+MWConsulting. Precisa de um checkout, de split de pagamento ou de uma
+integração com gateway? Veja o
+[diagnóstico gratuito](https://www.mwconsulting.dev.br/diagnostico?utm_source=github&utm_medium=referral&utm_campaign=marketplace-checkout-demo&utm_content=readme).
