@@ -6,16 +6,16 @@ type ButtonVariant = "primary" | "secondary" | "danger";
 
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
   primary:
-    "bg-(--accent) text-(--accent-text) hover:bg-(--accent-hover) border-transparent",
+    "bg-(--accent) text-(--accent-text) hover:bg-(--accent-hover) border-transparent shadow-sm",
   secondary:
-    "bg-(--surface) text-(--text) border-(--border) hover:bg-(--surface-muted)",
+    "bg-(--surface) text-(--text) border-(--border-strong) hover:bg-(--surface-muted)",
   danger:
     "bg-(--surface) text-(--danger) border-(--danger) hover:bg-(--danger-bg)",
 };
 
 /** Classes do botão, também para um link com cara de botão. */
 export function buttonClass(variant: ButtonVariant = "primary"): string {
-  return `inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-md border px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${BUTTON_STYLES[variant]}`;
+  return `inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${BUTTON_STYLES[variant]}`;
 }
 
 export function Button({
@@ -45,7 +45,7 @@ export function Card({
   return (
     <Tag
       {...props}
-      className={`rounded-lg border border-(--border) bg-(--surface) p-4 sm:p-5 ${className}`}
+      className={`rounded-2xl border border-(--border) bg-(--surface) p-4 shadow-(--shadow) sm:p-6 ${className}`}
     >
       {children}
     </Tag>
@@ -72,7 +72,7 @@ export function Alert({
   return (
     <div
       role={tone === "danger" ? "alert" : "status"}
-      className={`rounded-md border px-3 py-2 text-sm ${ALERT_STYLES[tone]}`}
+      className={`rounded-xl border px-4 py-3 text-sm ${ALERT_STYLES[tone]}`}
     >
       {children}
     </div>
@@ -96,7 +96,10 @@ export function Badge({
 }
 
 export const inputClass =
-  "min-h-11 w-full rounded-md border border-(--border) bg-(--surface) px-3 py-2 text-base text-(--text) placeholder:text-(--text-muted) aria-invalid:border-(--danger)";
+  "min-h-11 w-full rounded-xl border border-(--border-strong) bg-(--surface) px-3 py-2 text-base text-(--text) placeholder:text-(--text-muted) aria-invalid:border-(--danger)";
+
+/** Título de seção no estilo da loja (serifado). */
+export const displayClass = "font-display tracking-tight";
 
 export function Field({
   id,

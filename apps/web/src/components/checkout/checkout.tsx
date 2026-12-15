@@ -26,7 +26,18 @@ import {
   normalizeZipCode,
   SUGGESTED_ZIP_CODE,
 } from "@/lib/zip-codes";
-import { Alert, Button, Card, Field, inputClass } from "../ui";
+import { sellerLook } from "@/lib/catalog-look";
+import { ArrowRightIcon, CartIcon, ShieldIcon } from "../icons";
+import { ProductArt } from "../product-art";
+import {
+  Alert,
+  Button,
+  buttonClass,
+  Card,
+  displayClass,
+  Field,
+  inputClass,
+} from "../ui";
 import { useCheckoutConfig } from "@/lib/use-checkout-config";
 import { CardFields } from "./card-fields";
 import type { CardErrors } from "./card-fields";
@@ -86,7 +97,7 @@ export function Checkout() {
         (sellers ?? []).flatMap((seller) =>
           seller.products.map((product) => [
             product.id,
-            { ...product, sellerName: seller.name },
+            { ...product, sellerId: seller.id, sellerName: seller.name },
           ]),
         ),
       ),
@@ -95,16 +106,19 @@ export function Checkout() {
 
   if (items.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-4">
-        <h1 className="text-2xl font-semibold">Carrinho vazio</h1>
+      <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-12 text-center">
+        <span className="flex size-16 items-center justify-center rounded-full bg-(--accent-soft) text-(--accent)">
+          <CartIcon className="size-8" />
+        </span>
+        <h1 className={`${displayClass} text-3xl font-semibold`}>
+          Carrinho vazio
+        </h1>
         <p className="text-(--text-muted)">
           Escolha produtos de uma ou mais lojas para continuar.
         </p>
-        <Link
-          href="/"
-          className="inline-flex min-h-11 items-center rounded-md bg-(--accent) px-4 text-sm font-medium text-(--accent-text) hover:bg-(--accent-hover)"
-        >
+        <Link href="/" className={buttonClass("primary")}>
           Ver produtos
+          <ArrowRightIcon className="size-4" />
         </Link>
       </div>
     );
@@ -179,28 +193,46 @@ export function Checkout() {
     <form
       onSubmit={submit}
       noValidate
-      className="grid gap-6 lg:grid-cols-[1fr_22rem]"
+      className="grid gap-8 lg:grid-cols-[1fr_24rem]"
       aria-labelledby="checkout-title"
     >
       <div className="flex flex-col gap-6">
-        <h1 id="checkout-title" className="text-2xl font-semibold">
-          Checkout
-        </h1>
+        <div className="flex flex-col gap-1">
+          <h1
+            id="checkout-title"
+            className={`${displayClass} text-3xl font-semibold sm:text-4xl`}
+          >
+            Checkout
+          </h1>
+          <p className="text-sm text-(--text-muted)">
+            Um pagamento só, dividido entre as lojas do carrinho.
+          </p>
+        </div>
 
         <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Itens</h2>
-          <ul className="flex flex-col gap-2">
+          <StepTitle step={1}>Itens</StepTitle>
+          <ul className="flex flex-col gap-3">
             {items.map((item) => {
               const product = products.get(item.productId);
               return (
                 <li
                   key={item.productId}
-                  className="flex flex-wrap items-center justify-between gap-2"
+                  className="flex flex-wrap items-center gap-3 border-b border-(--border) pb-3 last:border-b-0 last:pb-0"
                 >
-                  <span>
-                    {product?.name ?? item.productId}
+                  {product ? (
+                    <ProductArt
+                      productId={product.id}
+                      color={sellerLook(product.sellerId).color}
+                      soft={sellerLook(product.sellerId).soft}
+                      className="size-16 shrink-0 rounded-xl"
+                    />
+                  ) : null}
+                  <span className="min-w-0 flex-1">
+                    <span className="font-medium">
+                      {product?.name ?? item.productId}
+                    </span>
                     {product ? (
-                      <span className="block text-xs text-(--text-muted)">
+                      <span className="block text-sm text-(--text-muted)">
                         {product.sellerName} · {formatMoney(product.priceCents)}
                       </span>
                     ) : null}
@@ -208,7 +240,7 @@ export function Checkout() {
                   <span className="flex items-center gap-2">
                     <label
                       htmlFor={`qty-${item.productId}`}
-                      className="text-sm text-(--text-muted)"
+                      className="sr-only text-sm text-(--text-muted) sm:not-sr-only"
                     >
                       Qtd.
                     </label>
@@ -237,7 +269,7 @@ export function Checkout() {
         </Card>
 
         <Card className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold">Contato e entrega</h2>
+          <StepTitle step={2}>Contato e entrega</StepTitle>
           <p className="text-sm text-(--text-muted)">
             Use os dados de exemplo: nada aqui é guardado como dado pessoal.
           </p>
@@ -320,20 +352,27 @@ export function Checkout() {
 
         {quote ? (
           <Card className="flex flex-col gap-4">
-            <h2 className="text-lg font-semibold">Frete por vendedor</h2>
+            <StepTitle step={3}>Frete por vendedor</StepTitle>
             <p className="text-sm text-(--text-muted)">
               Cada loja envia o próprio pacote.
             </p>
             {quote.packages.map((pkg) => (
               <fieldset key={pkg.sellerId} className="flex flex-col gap-2">
-                <legend className="mb-1 font-medium">{pkg.sellerName}</legend>
+                <legend className="mb-2 flex items-center gap-2 font-semibold">
+                  <span
+                    aria-hidden="true"
+                    className="size-2.5 rounded-full"
+                    style={{ background: sellerLook(pkg.sellerId).color }}
+                  />
+                  {pkg.sellerName}
+                </legend>
                 {pkg.shippingOptions.map((option) => {
                   const id = `ship-${pkg.sellerId}-${option.service}`;
                   return (
                     <label
                       key={option.service}
                       htmlFor={id}
-                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-(--border) px-3 py-2 has-checked:border-(--accent)"
+                      className="flex min-h-14 items-center gap-3 rounded-xl border border-(--border-strong) px-4 py-2 transition-colors hover:bg-(--surface-muted) has-checked:border-(--accent) has-checked:bg-(--accent-soft)"
                     >
                       <input
                         id={id}
@@ -356,7 +395,7 @@ export function Checkout() {
                           até {option.deliveryDays} dias úteis
                         </span>
                       </span>
-                      <span className="tabular-nums">
+                      <span className="font-semibold tabular-nums">
                         {option.free
                           ? "Grátis"
                           : formatMoney(option.priceCents)}
@@ -371,7 +410,7 @@ export function Checkout() {
 
         {quote ? (
           <Card className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">Cupom</h2>
+            <StepTitle step={4}>Cupom</StepTitle>
             <p className="text-sm text-(--text-muted)">
               Experimente BEMVINDO10 (plataforma), AURORA15 (só Ateliê Aurora)
               ou FRETEIPE (frete grátis na Casa Ipê).
@@ -415,14 +454,18 @@ export function Checkout() {
         {quote ? (
           <Card className="flex flex-col gap-4">
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-lg font-semibold">Pagamento</legend>
+              <legend className="mb-3">
+                <StepTitle step={5} as="span">
+                  Pagamento
+                </StepTitle>
+              </legend>
               {(["credit_card", "pix"] as const).map((option) => {
                 const disabled = option === "pix" && !pixAvailable;
                 return (
                   <label
                     key={option}
                     htmlFor={`pay-${option}`}
-                    className={`flex min-h-11 items-center gap-3 rounded-md border border-(--border) px-3 py-2 has-checked:border-(--accent) ${disabled ? "opacity-60" : "cursor-pointer"}`}
+                    className={`flex min-h-14 items-center gap-3 rounded-xl border border-(--border-strong) px-4 py-2 font-medium transition-colors has-checked:border-(--accent) has-checked:bg-(--accent-soft) ${disabled ? "opacity-60" : "hover:bg-(--surface-muted)"}`}
                   >
                     <input
                       id={`pay-${option}`}
@@ -496,7 +539,7 @@ export function Checkout() {
         <Button
           type="submit"
           disabled={!quote || loading || submitting}
-          className="w-full text-base"
+          className="min-h-13 w-full text-base"
         >
           {submitting
             ? "Enviando…"
@@ -504,7 +547,35 @@ export function Checkout() {
               ? `${effectiveMethod === "pix" ? "Gerar Pix" : "Pagar"} ${formatMoney(quote.totalCents)}`
               : "Pagar"}
         </Button>
+        <p className="flex items-start gap-2 text-xs text-(--text-muted)">
+          <ShieldIcon className="mt-0.5 size-4 shrink-0 text-(--success)" />
+          Pagamento de demonstração: nenhum valor é cobrado de verdade. Use só
+          os cartões de teste.
+        </p>
       </div>
     </form>
+  );
+}
+
+/** Título de etapa do checkout, com o número em destaque. */
+function StepTitle({
+  step,
+  children,
+  as: Tag = "h2",
+}: {
+  step: number;
+  children: string;
+  as?: "h2" | "span";
+}) {
+  return (
+    <Tag className="flex items-center gap-3 text-lg font-semibold">
+      <span
+        aria-hidden="true"
+        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-(--text) text-sm text-(--bg)"
+      >
+        {step}
+      </span>
+      {children}
+    </Tag>
   );
 }

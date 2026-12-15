@@ -26,9 +26,12 @@ export function CardFields({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="rounded-md bg-(--surface-muted) p-3 text-sm">
-        <p className="font-medium">Cartões de teste (nenhum é real)</p>
-        <ul className="mt-2 flex flex-col gap-1">
+      <div className="rounded-xl border border-dashed border-(--border-strong) bg-(--surface-muted) p-4 text-sm">
+        <p className="font-semibold">Cartões de teste (nenhum é real)</p>
+        <p className="mt-0.5 text-xs text-(--text-muted)">
+          Clique num número para preencher o cartão.
+        </p>
+        <ul className="mt-3 flex flex-col gap-2">
           {testCards.map((testCard) => (
             <li
               key={testCard.number}
@@ -36,7 +39,7 @@ export function CardFields({
             >
               <button
                 type="button"
-                className="min-h-11 rounded-md border border-(--border) bg-(--surface) px-2 font-mono text-xs hover:bg-(--surface) sm:min-h-8"
+                className="min-h-11 rounded-lg border border-(--border-strong) bg-(--surface) px-2.5 font-mono text-xs transition-colors hover:border-(--accent) hover:text-(--accent) sm:min-h-9"
                 onClick={() =>
                   onChange({
                     number: testCard.number.replace(/(\d{4})(?=\d)/g, "$1 "),
@@ -49,7 +52,7 @@ export function CardFields({
               >
                 {testCard.number.replace(/(\d{4})(?=\d)/g, "$1 ")}
               </button>
-              <span>{testCard.label}</span>
+              <span className="text-xs">{testCard.label}</span>
             </li>
           ))}
         </ul>

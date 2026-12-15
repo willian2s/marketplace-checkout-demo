@@ -1,6 +1,6 @@
 import type { OrderView } from "@/lib/api";
 import { eventLabel, formatDateTime, formatMoney } from "@/lib/format";
-import { Card } from "../ui";
+import { Card, displayClass } from "../ui";
 
 function detail(data: Record<string, unknown> | null): string | null {
   if (!data) return null;
@@ -19,12 +19,22 @@ function detail(data: Record<string, unknown> | null): string | null {
 export function EventTimeline({ events }: { events: OrderView["events"] }) {
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">Linha do tempo</h2>
-      <ol className="flex flex-col gap-3 border-l-2 border-(--border) pl-4">
+      <div className="flex flex-col gap-0.5">
+        <h2 className={`${displayClass} text-xl font-semibold`}>
+          Linha do tempo
+        </h2>
+        <p className="text-xs text-(--text-muted)">
+          O que aconteceu por trás do pedido, com o nome técnico de cada evento.
+        </p>
+      </div>
+      <ol className="flex flex-col gap-4 border-l-2 border-(--border) pl-5">
         {events.map((event, index) => {
           const extra = detail(event.data);
           return (
-            <li key={`${event.type}-${index}`} className="flex flex-col">
+            <li
+              key={`${event.type}-${index}`}
+              className="relative flex flex-col before:absolute before:-left-[1.6rem] before:top-1.5 before:size-2.5 before:rounded-full before:border-2 before:border-(--surface) before:bg-(--accent)"
+            >
               <span className="font-medium">{eventLabel(event.type)}</span>
               <span className="text-xs text-(--text-muted)">
                 <time dateTime={event.createdAt}>

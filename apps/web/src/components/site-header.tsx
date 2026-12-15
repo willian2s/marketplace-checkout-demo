@@ -4,43 +4,62 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import { useCart } from "@/lib/cart-store";
+import { BrandMark, CartIcon, StoreIcon } from "./icons";
 
-const LINKS = [
-  { href: "/", label: "Loja" },
-  { href: "/checkout", label: "Carrinho" },
-  { href: "/vendedor", label: "Painel do vendedor" },
-] as const;
+function isActive(pathname: string | null, href: string): boolean {
+  if (pathname === null) return false;
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
+
+const linkClass =
+  "inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium hover:bg-(--surface-muted) aria-[current=page]:text-(--accent)";
 
 function NavLinks({ pathname }: { pathname: string | null }) {
   const count = useCart().reduce((total, item) => total + item.quantity, 0);
+  const cartActive = isActive(pathname, "/checkout");
   return (
-    <ul className="flex flex-wrap gap-1 text-sm">
-      {LINKS.map((link) => {
-        const active =
-          pathname !== null &&
-          (link.href === "/"
-            ? pathname === "/"
-            : pathname.startsWith(link.href));
-        return (
-          <li key={link.href}>
-            <Link
-              href={link.href}
-              aria-current={active ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-md px-3 hover:bg-(--surface-muted) ${active ? "font-semibold text-(--accent)" : ""}`}
+    <ul className="flex items-center gap-1 sm:gap-2">
+      <li className="hidden sm:block">
+        <Link
+          href="/"
+          aria-current={isActive(pathname, "/") ? "page" : undefined}
+          className={linkClass}
+        >
+          Loja
+        </Link>
+      </li>
+      <li>
+        <Link
+          href="/vendedor"
+          aria-current={isActive(pathname, "/vendedor") ? "page" : undefined}
+          className={linkClass}
+        >
+          <StoreIcon className="size-5" />
+          <span className="sr-only sm:not-sr-only">Painel do vendedor</span>
+        </Link>
+      </li>
+      <li>
+        <Link
+          href="/checkout"
+          aria-current={cartActive ? "page" : undefined}
+          className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors ${
+            cartActive
+              ? "border-(--accent) bg-(--accent-soft) text-(--accent)"
+              : "border-(--border-strong) hover:bg-(--surface-muted)"
+          }`}
+        >
+          <CartIcon className="size-5" />
+          Carrinho
+          {count > 0 ? (
+            <span
+              className="min-w-6 rounded-full bg-(--accent) px-1.5 text-center text-xs leading-6 text-(--accent-text) tabular-nums"
+              aria-label={`${count} ${count === 1 ? "item" : "itens"}`}
             >
-              {link.label}
-              {link.href === "/checkout" && count > 0 ? (
-                <span
-                  className="ml-1 rounded-full bg-(--accent) px-2 text-xs text-(--accent-text)"
-                  aria-label={`${count} ${count === 1 ? "item" : "itens"}`}
-                >
-                  {count}
-                </span>
-              ) : null}
-            </Link>
-          </li>
-        );
-      })}
+              {count}
+            </span>
+          ) : null}
+        </Link>
+      </li>
     </ul>
   );
 }
@@ -55,10 +74,21 @@ export function SiteHeader() {
     <header className="border-b border-(--border) bg-(--surface)">
       <nav
         aria-label="Principal"
-        className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3"
+        className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3"
       >
-        <Link href="/" className="text-lg font-semibold">
-          Feira Colaborativa
+        <Link
+          href="/"
+          className="flex min-h-11 items-center gap-2.5 rounded-full pr-2"
+        >
+          <BrandMark className="size-9 shrink-0" />
+          <span className="flex flex-col leading-tight">
+            <span className="whitespace-nowrap font-display text-base font-semibold tracking-tight sm:text-xl">
+              Feira Colaborativa
+            </span>
+            <span className="hidden text-xs text-(--text-muted) sm:block">
+              Pequenos produtores, um carrinho só
+            </span>
+          </span>
         </Link>
         <Suspense fallback={<NavLinks pathname={null} />}>
           <ActiveNavLinks />

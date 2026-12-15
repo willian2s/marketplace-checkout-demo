@@ -3,7 +3,7 @@
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { formatDateTime } from "@/lib/format";
-import { Alert, Button, Card } from "../ui";
+import { Alert, Button, Card, displayClass } from "../ui";
 
 /**
  * QR Code e copia e cola do Pix. Na demonstração, um botão faz o papel do
@@ -51,8 +51,10 @@ export function PixPanel({
 
   return (
     <Card className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold">Pague com Pix</h2>
-      <div className="flex flex-col items-start gap-4 sm:flex-row">
+      <h2 className={`${displayClass} text-2xl font-semibold`}>
+        Pague com Pix
+      </h2>
+      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
         {image ? (
           // QR gerado no navegador a partir do código copia e cola.
           // eslint-disable-next-line @next/next/no-img-element
@@ -61,10 +63,10 @@ export function PixPanel({
             width={224}
             height={224}
             alt="QR Code do Pix de demonstração"
-            className="rounded-md border border-(--border) bg-white p-2"
+            className="rounded-2xl border border-(--border) bg-white p-3"
           />
         ) : null}
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex w-full min-w-0 flex-1 flex-col gap-3">
           <label htmlFor="pix-code" className="text-sm font-medium">
             Pix copia e cola
           </label>
@@ -73,7 +75,7 @@ export function PixPanel({
             readOnly
             rows={3}
             value={qrCode}
-            className="w-full resize-none rounded-md border border-(--border) bg-(--surface-muted) p-2 font-mono text-xs break-all"
+            className="w-full resize-none rounded-xl border border-(--border) bg-(--surface-muted) p-3 font-mono text-xs break-all"
           />
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={copy}>

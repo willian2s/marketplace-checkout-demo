@@ -16,8 +16,20 @@ import {
   SHIPPING_LABELS,
   SUB_ORDER_STATUS_LABELS,
 } from "@/lib/format";
-import { Alert, AmountRow, Badge, buttonClass, Card } from "../ui";
+import { sellerLook } from "@/lib/catalog-look";
+import { useCatalog } from "@/lib/use-catalog";
+import { ArrowRightIcon } from "../icons";
+import { ProductArt } from "../product-art";
+import {
+  Alert,
+  AmountRow,
+  Badge,
+  buttonClass,
+  Card,
+  displayClass,
+} from "../ui";
 import { EventTimeline } from "./event-timeline";
+import { OrderProgress } from "./order-progress";
 import { PixPanel } from "./pix-panel";
 
 const POLL_MS = 3_000;
@@ -37,6 +49,16 @@ export function OrderTracking() {
   const [order, setOrder] = useState<OrderView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
+  const { sellers } = useCatalog();
+  /** Itens do pedido trazem só o nome: a ilustração vem do catálogo. */
+  const productIdByName = new Map(
+    (sellers ?? []).flatMap((seller) =>
+      seller.products.map((product) => [
+        `${seller.id}:${product.name}`,
+        product.id,
+      ]),
+    ),
+  );
 
   const load = useCallback(async () => {
     try {
@@ -93,20 +115,26 @@ export function OrderTracking() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold">
-          Pedido {order.id.slice(0, 8)}
-        </h1>
-        <div className="flex flex-wrap items-center gap-2" aria-live="polite">
-          <Badge tone={statusTone(order.status)}>
-            {label(ORDER_STATUS_LABELS, order.status)}
-          </Badge>
-          <span className="text-sm text-(--text-muted)">
-            {label(PAYMENT_LABELS, order.paymentMethod)} ·{" "}
-            {formatMoney(order.totalCents)} · criado em{" "}
-            {formatDateTime(order.createdAt)}
-          </span>
+      <div className="flex flex-col gap-5 rounded-3xl border border-(--border) bg-(--surface) p-5 shadow-(--shadow) sm:p-8">
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-semibold uppercase tracking-wider text-(--accent)">
+            Pedido recebido
+          </p>
+          <h1 className={`${displayClass} text-3xl font-semibold sm:text-4xl`}>
+            Pedido {order.id.slice(0, 8)}
+          </h1>
+          <div className="flex flex-wrap items-center gap-2" aria-live="polite">
+            <Badge tone={statusTone(order.status)}>
+              {label(ORDER_STATUS_LABELS, order.status)}
+            </Badge>
+            <span className="text-sm text-(--text-muted)">
+              {label(PAYMENT_LABELS, order.paymentMethod)} ·{" "}
+              {formatMoney(order.totalCents)} · criado em{" "}
+              {formatDateTime(order.createdAt)}
+            </span>
+          </div>
         </div>
+        <OrderProgress order={order} />
         {error ? <Alert tone="danger">{error}</Alert> : null}
         {order.status === "authorized" ? (
           <Alert>
@@ -134,9 +162,11 @@ export function OrderTracking() {
         />
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+      <div className="grid gap-8 lg:grid-cols-[1fr_22rem]">
         <div className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold">Por vendedor</h2>
+          <h2 className={`${displayClass} text-2xl font-semibold`}>
+            Por vendedor
+          </h2>
           {order.subOrders.map((subOrder) => (
             <Card
               key={subOrder.id}
@@ -144,7 +174,19 @@ export function OrderTracking() {
               className="flex flex-col gap-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-medium">{subOrder.sellerName}</h3>
+                <h3 className="flex items-center gap-3 font-semibold">
+                  <span
+                    aria-hidden="true"
+                    className="flex size-10 items-center justify-center rounded-full font-display text-sm font-semibold"
+                    style={{
+                      background: sellerLook(subOrder.sellerId).soft,
+                      color: sellerLook(subOrder.sellerId).color,
+                    }}
+                  >
+                    {sellerLook(subOrder.sellerId).initials}
+                  </span>
+                  {subOrder.sellerName}
+                </h3>
                 <Badge
                   tone={
                     subOrder.status === "accepted"
@@ -159,14 +201,29 @@ export function OrderTracking() {
                   {label(SUB_ORDER_STATUS_LABELS, subOrder.status)}
                 </Badge>
               </div>
-              <ul className="text-sm">
-                {subOrder.items.map((item) => (
-                  <li key={item.name}>
-                    {item.quantity} × {item.name}
-                  </li>
-                ))}
+              <ul className="flex flex-col gap-2 text-sm">
+                {subOrder.items.map((item) => {
+                  const productId = productIdByName.get(
+                    `${subOrder.sellerId}:${item.name}`,
+                  );
+                  return (
+                    <li key={item.name} className="flex items-center gap-3">
+                      {productId ? (
+                        <ProductArt
+                          productId={productId}
+                          color={sellerLook(subOrder.sellerId).color}
+                          soft={sellerLook(subOrder.sellerId).soft}
+                          className="size-12 shrink-0 rounded-lg"
+                        />
+                      ) : null}
+                      <span>
+                        {item.quantity} × {item.name}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
-              <dl className="flex flex-col gap-1">
+              <dl className="flex flex-col gap-1 rounded-xl bg-(--surface-muted) p-3">
                 <AmountRow
                   label="Produtos"
                   value={formatMoney(subOrder.itemsCents)}
@@ -214,6 +271,7 @@ export function OrderTracking() {
                 {subOrder.status === "awaiting_acceptance"
                   ? `Responder como ${subOrder.sellerName}`
                   : `Ver no painel de ${subOrder.sellerName}`}
+                <ArrowRightIcon className="size-4" aria-hidden="true" />
               </Link>
               <p className="text-xs text-(--text-muted)">
                 {subOrder.deliveredAt
@@ -231,7 +289,8 @@ export function OrderTracking() {
           ))}
         </div>
         <div className="flex flex-col gap-4">
-          <Card>
+          <Card className="flex flex-col gap-3">
+            <h2 className="font-semibold">Pagamento</h2>
             <dl className="flex flex-col gap-1">
               <AmountRow
                 label="Total do pedido"

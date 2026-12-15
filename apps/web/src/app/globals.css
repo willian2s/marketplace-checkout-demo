@@ -1,56 +1,79 @@
 @import "tailwindcss";
 
 /*
- * Tokens de cor do checkout. Claro por padrão, escuro pela preferência do
- * sistema. Os pares de texto e fundo têm contraste WCAG AA (4,5:1).
+ * Tokens do checkout: feira artesanal, tons quentes. Claro por padrão,
+ * escuro pela preferência do sistema. Os pares de texto e fundo têm
+ * contraste WCAG AA (4,5:1), conferidos em 2026-12-15.
  */
 :root {
-  --bg: #f7f7f5;
-  --surface: #ffffff;
-  --surface-muted: #f0f0ed;
-  --border: #c9c9c3;
-  --text: #1c1c1a;
-  --text-muted: #55554f;
-  --accent: #1f5f8b;
-  --accent-hover: #174a6d;
+  --bg: #faf6ef;
+  --surface: #fffdf9;
+  --surface-muted: #f3ece1;
+  --border: #e2d6c4;
+  --border-strong: #cbbba4;
+  --text: #2b2118;
+  --text-muted: #6a5a49;
+  --accent: #a8481f;
+  --accent-hover: #8a3a18;
   --accent-text: #ffffff;
-  --success: #1d6b3a;
-  --success-bg: #e5f3ea;
+  --accent-soft: #f6e4d8;
+  --success: #3f6420;
+  --success-bg: #eef3e3;
   --danger: #a3261f;
   --danger-bg: #fbe9e7;
-  --warning: #6f4600;
-  --warning-bg: #fff3d6;
-  --banner-bg: #2b2b28;
-  --banner-text: #f7f7f5;
-  --focus: #1f5f8b;
+  --warning: #7a4b00;
+  --warning-bg: #fdf0d5;
+  --banner-bg: #2b2118;
+  --banner-text: #f4ece1;
+  --focus: #a8481f;
+  --shadow: 0 1px 2px rgb(43 33 24 / 0.06), 0 8px 24px rgb(43 33 24 / 0.06);
+
+  /* Cor de cada loja: forte (texto, traço) e suave (fundo da ilustração). */
+  --store-aurora: #9a4426;
+  --store-aurora-soft: #f7e3d7;
+  --store-ipe: #8a6200;
+  --store-ipe-soft: #fbeec4;
+  --store-rio: #1f6475;
+  --store-rio-soft: #dcedf0;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #121211;
-    --surface: #1c1c1a;
-    --surface-muted: #252522;
-    --border: #45453f;
-    --text: #ededea;
-    --text-muted: #b4b4ad;
-    --accent: #7cb8e4;
-    --accent-hover: #a3cdec;
-    --accent-text: #0f2333;
-    --success: #7fd19b;
-    --success-bg: #173322;
+    --bg: #18140f;
+    --surface: #221c16;
+    --surface-muted: #2c251e;
+    --border: #3d342a;
+    --border-strong: #574a3c;
+    --text: #f4ece1;
+    --text-muted: #c4b5a2;
+    --accent: #ef9a6e;
+    --accent-hover: #f5b593;
+    --accent-text: #2a1207;
+    --accent-soft: #3a2418;
+    --success: #a8cf7e;
+    --success-bg: #1f2a14;
     --danger: #f2948c;
     --danger-bg: #3a1a17;
     --warning: #f0c56a;
     --warning-bg: #33280f;
-    --banner-bg: #ededea;
-    --banner-text: #1c1c1a;
-    --focus: #7cb8e4;
+    --banner-bg: #f4ece1;
+    --banner-text: #2b2118;
+    --focus: #ef9a6e;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25);
+
+    --store-aurora: #f0a785;
+    --store-aurora-soft: #3a221a;
+    --store-ipe: #f2c94c;
+    --store-ipe-soft: #33290f;
+    --store-rio: #7cc4d4;
+    --store-rio-soft: #14282d;
   }
 }
 
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-fraunces);
 }
 
 body {
@@ -77,5 +100,10 @@ body {
   label:has(> input[type="radio"]:not(:disabled)),
   label:has(> input[type="checkbox"]:not(:disabled)) {
     cursor: pointer;
+  }
+
+  input[type="radio"],
+  input[type="checkbox"] {
+    accent-color: var(--accent);
   }
 }

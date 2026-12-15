@@ -4,7 +4,7 @@ import { REPOSITORY_URL, SITE_URL } from "@/lib/config";
 /** Faixa fixa no topo: deixa claro que nada aqui é cobrança de verdade. */
 export function DemoBanner() {
   return (
-    <div className="sticky top-0 z-20 bg-(--banner-bg) px-4 py-2 text-center text-sm text-(--banner-text)">
+    <div className="sticky top-0 z-20 bg-(--banner-bg) px-4 py-1.5 text-center text-xs text-(--banner-text) sm:text-sm">
       <strong>Demonstração. Nenhum pagamento é real.</strong>{" "}
       <span>Não use dados pessoais nem cartões reais.</span>{" "}
       {/* No celular a faixa fixa ficaria alta demais; lá, o pedido explica. */}
