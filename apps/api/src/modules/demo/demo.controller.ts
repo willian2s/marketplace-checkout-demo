@@ -1,5 +1,4 @@
-import { Controller, Get, HttpCode, Param, Post, Req } from "@nestjs/common";
-import type { Request } from "express";
+import { Controller, HttpCode, Param, Post } from "@nestjs/common";
 import { NotFoundError } from "../../common/domain-errors";
 import { PrismaService } from "../../prisma/prisma.service";
 import { GatewayRegistry } from "../../payments/gateway.registry";
@@ -15,23 +14,6 @@ export class DemoController {
     private readonly webhooks: FakeWebhookDispatcher,
     private readonly orders: OrdersService,
   ) {}
-
-  /** TEMPORÁRIO: diagnóstico do IP do cliente atrás do proxy do Render. */
-  @Get("whoami")
-  whoami(@Req() req: Request) {
-    const pick = (name: string) => req.headers[name] ?? null;
-    return {
-      ip: req.ip,
-      ips: req.ips,
-      socket: req.socket.remoteAddress,
-      xForwardedFor: pick("x-forwarded-for"),
-      cfConnectingIp: pick("cf-connecting-ip"),
-      trueClientIp: pick("true-client-ip"),
-      xRealIp: pick("x-real-ip"),
-      forwarded: pick("forwarded"),
-      cfRay: pick("cf-ray"),
-    };
-  }
 
   /**
    * "Banco do comprador" paga o Pix (botão "Simular pagamento"). A API não

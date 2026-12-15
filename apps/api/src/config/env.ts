@@ -83,8 +83,9 @@ const envSchema = z
       .transform((value) => value === "true"),
     /**
      * Quantos proxies confiáveis ficam na frente da API (`trust proxy` do
-     * Express): com 1, o IP do cliente é o último do X-Forwarded-For, o que o
-     * proxy acrescentou. 0 ignora o cabeçalho (acesso direto).
+     * Express): com N, o IP do cliente é o N-ésimo do X-Forwarded-For a
+     * partir do fim. 0 ignora o cabeçalho (acesso direto); no Render são 3
+     * (ver render.yaml).
      */
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
     DEMO_CLEANUP_ENABLED: z

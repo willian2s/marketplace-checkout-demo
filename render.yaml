@@ -59,12 +59,14 @@ services:
       # Libera POST /internal/jobs/cleanup (só com o gateway falso).
       - key: DEMO_CLEANUP_ENABLED
         value: "true"
-      # Limite por IP (src/common/rate-limit.ts). O proxy do Render acrescenta
-      # o IP do visitante ao fim do X-Forwarded-For: 1 proxy confiável.
+      # Limite por IP (src/common/rate-limit.ts). Conferido em 2026-12-15: a
+      # conexão chega de um proxy local (::1) e o X-Forwarded-For termina em
+      # "<visitante>, <Cloudflare>, <balanceador do Render>"; com 3 proxies
+      # confiáveis, o IP é o do visitante, e um prefixo forjado fica de fora.
       - key: RATE_LIMIT_ENABLED
         value: "true"
       - key: TRUST_PROXY_HOPS
-        value: "1"
+        value: "3"
       # Prazo de aceite de um marketplace de verdade (48 h): na demonstração,
       # o próprio visitante responde como vendedor.
       - key: ACCEPTANCE_WINDOW_MINUTES
