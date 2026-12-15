@@ -12,8 +12,11 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
+    "prelint": "npm run build -w @checkout-demo/shared",
     "lint": "eslint . && npm run lint --workspaces --if-present",
+    "pretypecheck": "npm run build -w @checkout-demo/shared",
     "typecheck": "npm run typecheck --workspaces --if-present",
+    "pretest": "npm run build -w @checkout-demo/shared",
     "test": "npm run test --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

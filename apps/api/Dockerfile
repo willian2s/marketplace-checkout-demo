@@ -8,11 +8,8 @@ RUN npm ci --workspace @checkout-demo/api --workspace @checkout-demo/shared --in
 COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/api apps/api
-# O `prisma generate` (prebuild) carrega o prisma.config.ts, que exige
-# DATABASE_URL; a geração não conecta no banco, então um valor fictício basta.
-# A URL de verdade só existe na execução (variável do serviço).
-RUN DATABASE_URL=postgresql://build:build@localhost:5432/build \
-    npm run build -w @checkout-demo/api
+# Sem DATABASE_URL no build: a URL só existe na execução (variável do serviço).
+RUN npm run build -w @checkout-demo/api
 
 FROM node:24-slim
 ENV NODE_ENV=production
