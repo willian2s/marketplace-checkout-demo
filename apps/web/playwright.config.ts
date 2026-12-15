@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { CRON_SECRET, JOBS_SECRET } from "./tests/e2e/secrets";
 
 /**
  * E2E do checkout: sobe a API (gateway falso, banco próprio `_test`) e o
@@ -45,7 +46,8 @@ export default defineConfig({
         PAYMENT_GATEWAY: "fake",
         FAKE_GATEWAY_WEBHOOK_SECRET: "segredo-do-e2e-do-checkout-32-caracteres",
         FAKE_GATEWAY_WEBHOOK_URL: "",
-        JOBS_SECRET: "segredo-de-tarefas-do-e2e-do-checkout-32",
+        JOBS_SECRET,
+        DEMO_CLEANUP_ENABLED: "true",
         ACCEPTANCE_WINDOW_MINUTES: "60",
         WEB_ORIGINS: `http://localhost:${WEB_PORT}`,
       },
@@ -58,6 +60,8 @@ export default defineConfig({
       env: {
         NEXT_DIST_DIR: ".next-e2e",
         NEXT_PUBLIC_API_URL: `http://localhost:${API_PORT}`,
+        CRON_SECRET,
+        JOBS_SECRET,
       },
     },
   ],

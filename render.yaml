@@ -52,8 +52,13 @@ services:
       # Segredos gerados pelo Render (256 bits em base64, 44 caracteres).
       - key: FAKE_GATEWAY_WEBHOOK_SECRET
         generateValue: true
+      # Copie o valor gerado para o JOBS_SECRET do projeto na Vercel: o cron
+      # da limpeza diária chama a API com ele.
       - key: JOBS_SECRET
         generateValue: true
+      # Libera POST /internal/jobs/cleanup (só com o gateway falso).
+      - key: DEMO_CLEANUP_ENABLED
+        value: "true"
       # Prazo de aceite de um marketplace de verdade (48 h): na demonstração,
       # o próprio visitante responde como vendedor.
       - key: ACCEPTANCE_WINDOW_MINUTES

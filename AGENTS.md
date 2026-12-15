@@ -33,6 +33,13 @@ Node.js 24 (`.nvmrc`) e npm 11. Sem credenciais: tudo roda no gateway falso.
 - `npm run ci`: lint, tipos, formatação, testes, build e gitleaks no
   histórico. `npm run ci:full`: o mesmo e os E2E da API e do web.
 
+Deploy da demonstração: `render.yaml` (API no Render) e
+`apps/web/vercel.json` (checkout e cron da limpeza diária na Vercel), com o
+passo a passo no README. Rotas que precisam rodar a cada requisição entram
+em `apps/web/scripts/check-dynamic-routes.mjs`, que falha o build se alguma
+for pré-renderizada (com Cache Components, um `GET` que não lê a requisição
+vira estático).
+
 O CI é local (não há GitHub Actions). Rode `npm run ci:full` antes de cada
 push e registre o resultado no commit ou no PR.
 

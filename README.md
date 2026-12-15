@@ -178,6 +178,34 @@ Os testes de contrato (`test/payments/asaas-gateway.test.ts`) rodam sem rede,
 com respostas gravadas do sandbox e sem dados pessoais. Para regravar:
 `npm run asaas:record -w @checkout-demo/api`.
 
+## Demonstração no ar
+
+A demonstração pública usa só o gateway falso: checkout na Vercel, API no
+plano gratuito do Render (`render.yaml`) e banco no plano gratuito do Neon.
+
+1. **Neon:** crie um projeto na região AWS us-east-1 (a mesma da API) e
+   copie a connection string **direta**, sem `-pooler` no host, com
+   `?sslmode=require`. As migrações do Prisma não passam pelo pool.
+2. **Render:** New > Blueprint, escolha este repositório e informe
+   `DATABASE_URL` (a do Neon) e `WEB_ORIGINS` (a URL do checkout na Vercel;
+   se ainda não existir, preencha depois). O Blueprint gera
+   `FAKE_GATEWAY_WEBHOOK_SECRET` e `JOBS_SECRET` e liga a limpeza diária
+   (`DEMO_CLEANUP_ENABLED`). A imagem aplica as migrações e o seed antes de
+   subir.
+3. **Vercel:** importe o repositório com Root Directory `apps/web` (o
+   `apps/web/vercel.json` já traz o comando de build do monorepo e o cron) e
+   defina:
+   - `NEXT_PUBLIC_API_URL`: a URL da API no Render;
+   - `CRON_SECRET`: um valor aleatório (`openssl rand -base64 32`);
+   - `JOBS_SECRET`: o mesmo gerado pelo Render.
+4. Volte ao Render e confira `WEB_ORIGINS` com o domínio final da Vercel.
+
+A API hiberna depois de 15 minutos sem requisição e leva cerca de 1 minuto
+para acordar; o checkout mostra "Acordando a demonstração" enquanto isso.
+Uma vez por dia (entre 3h e 4h no horário de Brasília), o cron da Vercel
+chama `/api/cron/cleanup`, que acorda a API e apaga os pedidos, zera o uso
+dos cupons e reaplica o catálogo.
+
 ## Origem do código
 
 Todo o código deste repositório foi escrito do zero para esta demonstração,
