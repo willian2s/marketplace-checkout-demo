@@ -58,6 +58,13 @@ export const orderHistory = {
       [orderId, ...load().filter((id) => id !== orderId)].slice(0, MAX_ORDERS),
     );
   },
+  /**
+   * Guarda um pedido aberto pelo link (ou feito antes desta lista existir),
+   * sem mexer na ordem se ele já está lá.
+   */
+  remember(orderId: string): void {
+    if (!load().includes(orderId)) orderHistory.add(orderId);
+  },
   /** Tira pedidos que a API não tem mais (a limpeza diária apaga tudo). */
   remove(orderIds: string[]): void {
     if (orderIds.length === 0) return;

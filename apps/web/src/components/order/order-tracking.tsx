@@ -18,6 +18,7 @@ import {
   SUB_ORDER_STATUS_LABELS,
 } from "@/lib/format";
 import { sellerLook } from "@/lib/catalog-look";
+import { orderHistory } from "@/lib/order-history";
 import { useCatalog } from "@/lib/use-catalog";
 import { ArrowRightIcon } from "../icons";
 import { ProductArt } from "../product-art";
@@ -57,6 +58,7 @@ export function OrderTracking() {
   const load = useCallback(async () => {
     try {
       setOrder(await api.order(orderId));
+      orderHistory.remember(orderId);
       setError(null);
     } catch (err) {
       setError(
