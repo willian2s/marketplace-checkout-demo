@@ -1,0 +1,63 @@
+# Blueprint do Render: a API da demonstração pública (plano gratuito).
+# Referência: https://render.com/docs/blueprint-spec
+#
+# - Só o gateway falso: nenhuma credencial de provedor real no serviço.
+# - Banco no Neon (plano gratuito), fora do Render: o PostgreSQL gratuito do
+#   Render expira em 30 dias. Use a connection string direta (sem "-pooler"),
+#   porque as migrações do Prisma não passam pelo pool.
+# - Imagem do apps/api/Dockerfile, que aplica as migrações e o seed antes de
+#   subir (o plano gratuito não tem preDeployCommand). Os dois são
+#   idempotentes.
+# - O plano gratuito hiberna depois de 15 minutos sem requisição e leva cerca
+#   de 1 minuto para acordar; as tarefas periódicas rodam também na subida.
+services:
+  - type: web
+    name: marketplace-checkout-demo-api
+    runtime: docker
+    plan: free
+    # Mais perto do Brasil entre as regiões do Render; crie o banco do Neon
+    # em AWS us-east-1 (N. Virginia) para ficar na mesma região.
+    region: virginia
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    # Só reconstrói quando muda o que entra na imagem da API.
+    buildFilter:
+      paths:
+        - apps/api/**
+        - packages/shared/**
+        - package.json
+        - package-lock.json
+        - tsconfig.base.json
+      ignoredPaths:
+        - apps/api/test/**
+        - apps/api/test-e2e/**
+        - "**/*.md"
+    envVars:
+      # Pedido no Dashboard na criação: connection string direta do Neon,
+      # com ?sslmode=require.
+      - key: DATABASE_URL
+        sync: false
+      # Origem do checkout na Vercel (ex.: https://<projeto>.vercel.app),
+      # para o CORS. Mais de uma: separadas por vírgula.
+      - key: WEB_ORIGINS
+        sync: false
+      - key: PAYMENT_GATEWAY
+        value: fake
+      - key: FAKE_GATEWAY_CAPTURE
+        value: deferred
+      - key: FAKE_PLATFORM_RECIPIENT_ID
+        value: rp_fake_platform
+      # Segredos gerados pelo Render (256 bits em base64, 44 caracteres).
+      - key: FAKE_GATEWAY_WEBHOOK_SECRET
+        generateValue: true
+      - key: JOBS_SECRET
+        generateValue: true
+      # Na demonstração, prazos curtos para dar para ver o vencimento.
+      - key: ACCEPTANCE_WINDOW_MINUTES
+        value: "60"
+      - key: PIX_EXPIRES_IN_SECONDS
+        value: "900"
+      - key: SHIPPING_QUOTE_TTL_SECONDS
+        value: "900"
