@@ -54,9 +54,10 @@ services:
         generateValue: true
       - key: JOBS_SECRET
         generateValue: true
-      # Na demonstração, prazos curtos para dar para ver o vencimento.
+      # Prazo de aceite de um marketplace de verdade (48 h): na demonstração,
+      # o próprio visitante responde como vendedor.
       - key: ACCEPTANCE_WINDOW_MINUTES
-        value: "60"
+        value: "2880"
       - key: PIX_EXPIRES_IN_SECONDS
         value: "900"
       - key: SHIPPING_QUOTE_TTL_SECONDS
