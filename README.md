@@ -6,7 +6,7 @@ só depois que cada vendedor aceita, estornos, webhooks idempotentes e
 repasse. API em NestJS com PostgreSQL, checkout em Next.js, gateway falso
 para rodar sem credenciais e adaptador para o sandbox do Asaas.
 
-**Demonstração:** em breve. Nenhum pagamento é real.
+**Demonstração:** [checkout-demo.mwconsulting.dev.br](https://checkout-demo.mwconsulting.dev.br). Nenhum pagamento é real; os pedidos são apagados todo dia. A primeira visita depois de um tempo parado leva cerca de 1 minuto, enquanto a API acorda.
 
 ## O problema
 
