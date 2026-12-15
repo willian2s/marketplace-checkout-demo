@@ -1,0 +1,533 @@
+{
+  "scenario": "card-split-refund",
+  "recordedAt": "2026-12-15T15:25:49.843Z",
+  "keys": {
+    "charge": "contract:card-split-refund:charge:f020631e",
+    "partial": "contract:card-split-refund:partial:f020631e",
+    "refund": "contract:card-split-refund:refund:f020631e"
+  },
+  "ids": {
+    "sellerWallet": "0875fe4b-20c2-43e3-9639-a21fde9e96eb"
+  },
+  "interactions": [
+    {
+      "method": "GET",
+      "path": "/payments?externalReference=contract:card-split-refund:charge:f020631e",
+      "body": null,
+      "status": 200,
+      "response": {
+        "object": "list",
+        "hasMore": false,
+        "totalCount": 0,
+        "limit": 10,
+        "offset": 0,
+        "data": []
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/customers?externalReference=checkout-demo-buyer",
+      "body": null,
+      "status": 200,
+      "response": {
+        "object": "list",
+        "hasMore": false,
+        "totalCount": 1,
+        "limit": 10,
+        "offset": 0,
+        "data": [
+          {
+            "object": "customer",
+            "id": "cus_000010406083",
+            "dateCreated": "2026-12-15",
+            "name": "Comprador da Demonstração",
+            "email": "redacted",
+            "company": null,
+            "phone": null,
+            "mobilePhone": null,
+            "address": null,
+            "addressNumber": null,
+            "complement": null,
+            "province": null,
+            "postalCode": null,
+            "cpfCnpj": "redacted",
+            "personType": "FISICA",
+            "deleted": false,
+            "additionalEmails": null,
+            "externalReference": "checkout-demo-buyer",
+            "notificationDisabled": true,
+            "observations": null,
+            "municipalInscription": null,
+            "stateInscription": null,
+            "canDelete": true,
+            "cannotBeDeletedReason": null,
+            "canEdit": true,
+            "cannotEditReason": null,
+            "city": null,
+            "cityName": null,
+            "state": null,
+            "country": "Brasil"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/creditCard/tokenizeCreditCard",
+      "body": {
+        "customer": "cus_000010406083",
+        "creditCard": "redacted",
+        "creditCardHolderInfo": "redacted",
+        "remoteIp": "127.0.0.1"
+      },
+      "status": 200,
+      "response": {
+        "creditCardNumber": "8829",
+        "creditCardBrand": "MASTERCARD",
+        "creditCardToken": "redacted"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/payments",
+      "body": {
+        "customer": "cus_000010406083",
+        "billingType": "CREDIT_CARD",
+        "value": 100,
+        "dueDate": "2026-12-15",
+        "description": "Pedido da demonstração",
+        "externalReference": "contract:card-split-refund:charge:f020631e",
+        "creditCardToken": "redacted",
+        "remoteIp": "127.0.0.1",
+        "split": [
+          {
+            "walletId": "0875fe4b-20c2-43e3-9639-a21fde9e96eb",
+            "fixedValue": 60
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "object": "payment",
+        "id": "pay_0_p3vu50ofdd09hw",
+        "dateCreated": "2026-12-15",
+        "customer": "cus_000010406083",
+        "checkoutSession": null,
+        "paymentLink": null,
+        "value": 100,
+        "netValue": 97.52,
+        "originalValue": null,
+        "interestValue": null,
+        "description": "Pedido da demonstração",
+        "billingType": "CREDIT_CARD",
+        "confirmedDate": "2026-12-15",
+        "creditCard": "redacted",
+        "pixTransaction": null,
+        "status": "CONFIRMED",
+        "dueDate": "2026-12-15",
+        "originalDueDate": "2026-12-15",
+        "paymentDate": null,
+        "clientPaymentDate": "2026-12-15",
+        "installmentNumber": null,
+        "invoiceUrl": "redacted",
+        "invoiceNumber": "25544930",
+        "walletButtonUrl": null,
+        "externalReference": "contract:card-split-refund:charge:f020631e",
+        "deleted": false,
+        "anticipated": false,
+        "anticipable": false,
+        "creditDate": "2027-01-18",
+        "estimatedCreditDate": "2027-01-18",
+        "transactionReceiptUrl": "redacted",
+        "nossoNumero": null,
+        "bankSlipUrl": null,
+        "lastInvoiceViewedDate": null,
+        "lastBankSlipViewedDate": null,
+        "split": [
+          {
+            "id": "e0df2712-948b-4f80-a897-9824292808e9",
+            "walletId": "0875fe4b-20c2-43e3-9639-a21fde9e96eb",
+            "fixedValue": 60,
+            "percentualValue": null,
+            "totalValue": 60,
+            "cancellationReason": null,
+            "status": "PENDING",
+            "externalReference": null,
+            "description": null
+          }
+        ],
+        "postalService": false,
+        "escrow": null,
+        "refunds": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/payments?externalReference=contract:card-split-refund:charge:f020631e",
+      "body": null,
+      "status": 200,
+      "response": {
+        "object": "list",
+        "hasMore": false,
+        "totalCount": 1,
+        "limit": 10,
+        "offset": 0,
+        "data": [
+          {
+            "object": "payment",
+            "id": "pay_0_p3vu50ofdd09hw",
+            "dateCreated": "2026-12-15",
+            "customer": "cus_000010406083",
+            "checkoutSession": null,
+            "paymentLink": null,
+            "value": 100,
+            "netValue": 97.52,
+            "originalValue": null,
+            "interestValue": null,
+            "description": "Pedido da demonstração",
+            "billingType": "CREDIT_CARD",
+            "confirmedDate": "2026-12-15",
+            "creditCard": "redacted",
+            "pixTransaction": null,
+            "status": "CONFIRMED",
+            "dueDate": "2026-12-15",
+            "originalDueDate": "2026-12-15",
+            "paymentDate": null,
+            "clientPaymentDate": "2026-12-15",
+            "installmentNumber": null,
+            "invoiceUrl": "redacted",
+            "invoiceNumber": "25544930",
+            "walletButtonUrl": null,
+            "externalReference": "contract:card-split-refund:charge:f020631e",
+            "deleted": false,
+            "anticipated": false,
+            "anticipable": false,
+            "creditDate": "2027-01-18",
+            "estimatedCreditDate": "2027-01-18",
+            "transactionReceiptUrl": "redacted",
+            "nossoNumero": null,
+            "bankSlipUrl": null,
+            "lastInvoiceViewedDate": null,
+            "lastBankSlipViewedDate": null,
+            "split": [
+              {
+                "id": "e0df2712-948b-4f80-a897-9824292808e9",
+                "walletId": "0875fe4b-20c2-43e3-9639-a21fde9e96eb",
+                "fixedValue": 60,
+                "percentualValue": null,
+                "totalValue": 60,
+                "cancellationReason": null,
+                "status": "PENDING",
+                "externalReference": null,
+                "description": null
+              }
+            ],
+            "postalService": false,
+            "escrow": null,
+            "refunds": null
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/payments/pay_0_p3vu50ofdd09hw",
+      "body": null,
+      "status": 200,
+      "response": {
+        "object": "payment",
+        "id": "pay_0_p3vu50ofdd09hw",
+        "dateCreated": "2026-12-15",
+        "customer": "cus_000010406083",
+        "checkoutSession": null,
+        "paymentLink": null,
+        "value": 100,
+        "netValue": 97.52,
+        "originalValue": null,
+        "interestValue": null,
+        "description": "Pedido da demonstração",
+        "billingType": "CREDIT_CARD",
+        "confirmedDate": "2026-12-15",
+        "creditCard": "redacted",
+        "pixTransaction": null,
+        "status": "CONFIRMED",
+        "dueDate": "2026-12-15",
+        "originalDueDate": "2026-12-15",
+        "paymentDate": null,
+        "clientPaymentDate": "2026-12-15",
+        "installmentNumber": null,
+        "invoiceUrl": "redacted",
+        "invoiceNumber": "25544930",
+        "walletButtonUrl": null,
+        "externalReference": "contract:card-split-refund:charge:f020631e",
+        "deleted": false,
+        "anticipated": false,
+        "anticipable": false,
+        "creditDate": "2027-01-18",
+        "estimatedCreditDate": "2027-01-18",
+        "transactionReceiptUrl": "redacted",
+        "nossoNumero": null,
+        "bankSlipUrl": null,
+        "lastInvoiceViewedDate": null,
+        "lastBankSlipViewedDate": null,
+        "split": [
+          {
+            "id": "e0df2712-948b-4f80-a897-9824292808e9",
+            "walletId": "0875fe4b-20c2-43e3-9639-a21fde9e96eb",
+            "fixedValue": 60,
+            "percentualValue": null,
+            "totalValue": 60,
+            "cancellationReason": null,
+            "status": "AWAITING_CREDIT",
+            "externalReference": null,
+            "description": null
+          }
+        ],
+        "postalService": false,
+        "escrow": null,
+        "refunds": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/payments/pay_0_p3vu50ofdd09hw/refund",
+      "body": {
+        "value": 10,
+        "description": "Estorno contract:card-split-refund:partial:f020631e",
+        "splitRefunds": [
+          {
+            "id": "e0df2712-948b-4f80-a897-9824292808e9",
+            "value": 6
+          }
+        ]
+      },
+      "status": 400,
+      "response": {
+        "errors": [
+          {
+            "code": "invalid_action",
+            "description": "Esta transação só pode ser estornada parcialmente no próximo dia."
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/payments/pay_0_p3vu50ofdd09hw",
+      "body": null,
+      "status": 200,
+      "response": {
+        "object": "payment",
+        "id": "pay_0_p3vu50ofdd09hw",
+        "dateCreated": "2026-12-15",
+        "customer": "cus_000010406083",
+        "checkoutSession": null,
+        "paymentLink": null,
+        "value": 100,
+        "netValue": 97.52,
+        "originalValue": null,
+        "interestValue": null,
+        "description": "Pedido da demonstração",
+        "billingType": "CREDIT_CARD",
+        "confirmedDate": "2026-12-15",
+        "creditCard": "redacted",
+        "pixTransaction": null,
+        "status": "CONFIRMED",
+        "dueDate": "2026-12-15",
+        "originalDueDate": "2026-12-15",
+        "paymentDate": null,
+        "clientPaymentDate": "2026-12-15",
+        "installmentNumber": null,
+        "invoiceUrl": "redacted",
+        "invoiceNumber": "25544930",
+        "walletButtonUrl": null,
+        "externalReference": "contract:card-split-refund:charge:f020631e",
+        "deleted": false,
+        "anticipated": false,
+        "anticipable": false,
+        "creditDate": "2027-01-18",
+        "estimatedCreditDate": "2027-01-18",
+        "transactionReceiptUrl": "redacted",
+        "nossoNumero": null,
+        "bankSlipUrl": null,
+        "lastInvoiceViewedDate": null,
+        "lastBankSlipViewedDate": null,
+        "split": [
+          {
+            "id": "e0df2712-948b-4f80-a897-9824292808e9",
+            "walletId": "0875fe4b-20c2-43e3-9639-a21fde9e96eb",
+            "fixedValue": 60,
+            "percentualValue": null,
+            "totalValue": 60,
+            "cancellationReason": null,
+            "status": "AWAITING_CREDIT",
+            "externalReference": null,
+            "description": null
+          }
+        ],
+        "postalService": false,
+        "escrow": null,
+        "refunds": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/payments/pay_0_p3vu50ofdd09hw/refund",
+      "body": {
+        "value": 100,
+        "description": "Estorno contract:card-split-refund:refund:f020631e",
+        "splitRefunds": [
+          {
+            "id": "e0df2712-948b-4f80-a897-9824292808e9",
+            "value": 60
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "object": "payment",
+        "id": "pay_0_p3vu50ofdd09hw",
+        "dateCreated": "2026-12-15",
+        "customer": "cus_000010406083",
+        "checkoutSession": null,
+        "paymentLink": null,
+        "value": 100,
+        "netValue": 97.52,
+        "originalValue": null,
+        "interestValue": null,
+        "description": "Pedido da demonstração",
+        "billingType": "CREDIT_CARD",
+        "confirmedDate": "2026-12-15",
+        "creditCard": "redacted",
+        "pixTransaction": null,
+        "status": "REFUNDED",
+        "dueDate": "2026-12-15",
+        "originalDueDate": "2026-12-15",
+        "paymentDate": null,
+        "clientPaymentDate": "2026-12-15",
+        "installmentNumber": null,
+        "invoiceUrl": "redacted",
+        "invoiceNumber": "25544930",
+        "walletButtonUrl": null,
+        "externalReference": "contract:card-split-refund:charge:f020631e",
+        "deleted": false,
+        "anticipated": false,
+        "anticipable": false,
+        "creditDate": "2027-01-18",
+        "estimatedCreditDate": "2027-01-18",
+        "transactionReceiptUrl": "redacted",
+        "nossoNumero": null,
+        "bankSlipUrl": null,
+        "lastInvoiceViewedDate": null,
+        "lastBankSlipViewedDate": null,
+        "split": [
+          {
+            "id": "e0df2712-948b-4f80-a897-9824292808e9",
+            "walletId": "0875fe4b-20c2-43e3-9639-a21fde9e96eb",
+            "fixedValue": 60,
+            "percentualValue": null,
+            "totalValue": 60,
+            "cancellationReason": "PAYMENT_REFUNDED",
+            "status": "CANCELLED",
+            "externalReference": null,
+            "description": null
+          }
+        ],
+        "postalService": false,
+        "escrow": null,
+        "refunds": [
+          {
+            "dateCreated": "2026-12-15 12:25:54",
+            "status": "DONE",
+            "value": 100,
+            "endToEndIdentifier": null,
+            "transactionReceiptUrl": "redacted",
+            "description": null,
+            "refundedSplits": [
+              {
+                "id": "e0df2712-948b-4f80-a897-9824292808e9",
+                "value": 60,
+                "done": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/payments/pay_0_p3vu50ofdd09hw",
+      "body": null,
+      "status": 200,
+      "response": {
+        "object": "payment",
+        "id": "pay_0_p3vu50ofdd09hw",
+        "dateCreated": "2026-12-15",
+        "customer": "cus_000010406083",
+        "checkoutSession": null,
+        "paymentLink": null,
+        "value": 100,
+        "netValue": 97.52,
+        "originalValue": null,
+        "interestValue": null,
+        "description": "Pedido da demonstração",
+        "billingType": "CREDIT_CARD",
+        "confirmedDate": "2026-12-15",
+        "creditCard": "redacted",
+        "pixTransaction": null,
+        "status": "REFUNDED",
+        "dueDate": "2026-12-15",
+        "originalDueDate": "2026-12-15",
+        "paymentDate": null,
+        "clientPaymentDate": "2026-12-15",
+        "installmentNumber": null,
+        "invoiceUrl": "redacted",
+        "invoiceNumber": "25544930",
+        "walletButtonUrl": null,
+        "externalReference": "contract:card-split-refund:charge:f020631e",
+        "deleted": false,
+        "anticipated": false,
+        "anticipable": false,
+        "creditDate": "2027-01-18",
+        "estimatedCreditDate": "2027-01-18",
+        "transactionReceiptUrl": "redacted",
+        "nossoNumero": null,
+        "bankSlipUrl": null,
+        "lastInvoiceViewedDate": null,
+        "lastBankSlipViewedDate": null,
+        "split": [
+          {
+            "id": "e0df2712-948b-4f80-a897-9824292808e9",
+            "walletId": "0875fe4b-20c2-43e3-9639-a21fde9e96eb",
+            "fixedValue": 60,
+            "percentualValue": null,
+            "totalValue": 60,
+            "cancellationReason": "PAYMENT_REFUNDED",
+            "status": "CANCELLED",
+            "externalReference": null,
+            "description": null
+          }
+        ],
+        "postalService": false,
+        "escrow": null,
+        "refunds": [
+          {
+            "dateCreated": "2026-12-15 12:25:55",
+            "status": "DONE",
+            "value": 100,
+            "endToEndIdentifier": null,
+            "transactionReceiptUrl": "redacted",
+            "description": null,
+            "refundedSplits": [
+              {
+                "id": "e0df2712-948b-4f80-a897-9824292808e9",
+                "value": 60,
+                "done": false
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

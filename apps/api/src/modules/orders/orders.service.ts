@@ -94,7 +94,13 @@ export class OrdersService {
   }
 
   async get(orderId: string): Promise<OrderView> {
-    return toOrderView(await this.load(this.prisma, orderId));
+    const order = await this.load(this.prisma, orderId);
+    // Pedido de um gateway que saiu da configuração: sem split nativo.
+    const payoutBySplit = this.gateways.has(order.gateway as GatewayName)
+      ? this.gateways.forOrigin(order.gateway as GatewayName).capabilities
+          .nativeSplit
+      : false;
+    return toOrderView(order, { payoutBySplit });
   }
 
   /**
@@ -210,7 +216,22 @@ export class OrdersService {
       });
     });
 
-    await this.settleIfComplete(subOrder.orderId);
+    try {
+      await this.settleIfComplete(subOrder.orderId);
+    } catch (error) {
+      // A resposta do vendedor já valeu; a liquidação fica para a tarefa
+      // periódica (`settlePending`). Acontece com o gateway fora e no Asaas,
+      // que só aceita o estorno parcial do cartão no dia seguinte.
+      if (
+        !(error instanceof GatewayUnavailableError) &&
+        !(error instanceof GatewayTimeoutError)
+      )
+        throw error;
+      const err = error as Error;
+      this.logger.warn(
+        `Liquidação adiada (${subOrder.orderId}): ${err.name}: ${err.message}`,
+      );
+    }
     return this.get(subOrder.orderId);
   }
 
@@ -327,10 +348,11 @@ export class OrdersService {
   }
 
   /**
-   * Com todos os vendedores respondidos: no cartão, captura só a parte aceita
-   * (ou cancela a autorização se ninguém aceitou); no Pix, estorna a parte
-   * recusada. As chamadas ao gateway têm chave fixa por pedido, então duas
-   * liquidações simultâneas não cobram nem estornam duas vezes.
+   * Com todos os vendedores respondidos: na autorização, captura só a parte
+   * aceita (ou cancela a autorização se ninguém aceitou); no que já foi
+   * cobrado (Pix, ou cartão sem captura adiada), estorna a parte recusada.
+   * As chamadas ao gateway têm chave fixa por pedido, então duas liquidações
+   * simultâneas não cobram nem estornam duas vezes.
    */
   async settleIfComplete(orderId: string): Promise<void> {
     const order = await this.load(this.prisma, orderId);
@@ -415,10 +437,22 @@ export class OrdersService {
         return;
       }
 
+      // Com split nativo, a parte de cada vendedor recusado já está na
+      // carteira dele e volta de lá; a plataforma devolve a comissão.
+      const refundSplit = gateway.capabilities.nativeSplit
+        ? rejected
+            .filter((subOrder) => subOrder.sellerCents > 0)
+            .map((subOrder) => ({
+              recipientId: sellerRecipientFor(subOrder.seller, gatewayName),
+              amount: cents(subOrder.sellerCents),
+            }))
+        : undefined;
       await withGatewayRetry(() =>
         gateway.refund({
           chargeId: order.chargeId!,
           amount: refund,
+          split: refundSplit,
+          alreadyRefunded: cents(order.refundedCents),
           idempotencyKey: `order:${order.id}:refund-rejected`,
         }),
       );
@@ -547,6 +581,13 @@ export class OrdersService {
     const total = cents(order.totalCents);
 
     try {
+      if (
+        input.paymentMethod === "credit_card" &&
+        !gateway.capabilities.deferredCapture
+      ) {
+        await this.chargeCardNow(order, input.cardToken!);
+        return;
+      }
       if (input.paymentMethod === "credit_card") {
         const charge = await withGatewayRetry(() =>
           gateway.authorizeCard({
@@ -588,16 +629,23 @@ export class OrdersService {
         return;
       }
 
-      // Pix: não há reserva, e o split teria de ir na criação, antes dos
-      // aceites. Um estorno parcial depois tiraria de todos os recebedores,
-      // não só de quem recusou. Por isso o Pix entra inteiro para a
+      // Pix: não há reserva, e o split vai na criação, antes dos aceites.
+      // Sem split nativo, um estorno parcial depois tiraria de todos os
+      // recebedores, não só de quem recusou: o Pix entra inteiro para a
       // plataforma, e cada vendedor recebe a parte dele por repasse (027-05).
+      // Com split nativo, o estorno diz de quem sai, e o split vai completo.
       const charge = await withGatewayRetry(() =>
         gateway.createPixCharge({
           amount: total,
-          split: buildSplit(platformRecipientFor(this.env, gatewayName), [
-            { sellerRecipientId: "", platformCents: total, sellerCents: ZERO },
-          ]),
+          split: gateway.capabilities.nativeSplit
+            ? this.fullSplit(order)
+            : buildSplit(platformRecipientFor(this.env, gatewayName), [
+                {
+                  sellerRecipientId: "",
+                  platformCents: total,
+                  sellerCents: ZERO,
+                },
+              ]),
           expiresInSeconds: this.env.PIX_EXPIRES_IN_SECONDS,
           idempotencyKey: `order:${order.id}:pix`,
         }),
@@ -627,6 +675,70 @@ export class OrdersService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Gateway sem captura adiada: cobra o cartão na hora, com o split de todos
+   * os vendedores. O pedido fica `paid`, como o Pix pago: o aceite não
+   * captura nada, e a recusa vira estorno da parte do vendedor.
+   */
+  private async chargeCardNow(
+    order: OrderWithRelations,
+    cardToken: string,
+  ): Promise<void> {
+    const gateway = this.gateways.forOrigin(order.gateway as GatewayName);
+    const total = cents(order.totalCents);
+    const charge = await withGatewayRetry(() =>
+      gateway.chargeCard({
+        cardToken,
+        amount: total,
+        split: this.fullSplit(order),
+        idempotencyKey: `order:${order.id}:charge`,
+      }),
+    );
+    if (charge.status !== "paid") {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.order.update({
+          where: { id: order.id },
+          data: { chargeId: charge.id },
+        });
+        await this.markPaymentFailed(
+          tx,
+          order.id,
+          charge.failureReason ?? "declined",
+        );
+      });
+      return;
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const moved = await moveOrder(tx, order.id, "pending_payment", "paid", {
+        chargeId: charge.id,
+        capturedCents: total,
+        chargedAt: new Date(),
+        acceptanceDeadline: this.acceptanceDeadline(),
+      });
+      if (!moved) return;
+      await moveSubOrders(
+        tx,
+        order.id,
+        "awaiting_payment",
+        "awaiting_acceptance",
+      );
+      await confirmCoupon(tx, order.id);
+      await recordEvent(tx, order.id, "payment.paid", {
+        amount: total,
+        method: "credit_card",
+      });
+    });
+  }
+
+  /** Split com todos os subpedidos, para cobrar antes dos aceites. */
+  private fullSplit(order: OrderWithRelations) {
+    const gatewayName = order.gateway as GatewayName;
+    return buildSplit(
+      platformRecipientFor(this.env, gatewayName),
+      this.sharesOf(order.subOrders, gatewayName),
+    );
   }
 
   private async markPaymentFailed(

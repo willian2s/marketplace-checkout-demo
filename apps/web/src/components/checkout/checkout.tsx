@@ -3,10 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
+import {
+  ASAAS_SANDBOX_TEST_CARDS,
+  FAKE_TEST_CARDS,
+} from "@checkout-demo/shared";
 import type { FormEvent } from "react";
 import { api, ApiError, newIdempotencyKey } from "@/lib/api";
 import type { PaymentMethod, ShippingService } from "@/lib/api";
-import { CardValidationError, fakeCardTokenizer } from "@/lib/card-tokenizer";
+import {
+  CardValidationError,
+  encryptingCardTokenizer,
+  fakeCardTokenizer,
+} from "@/lib/card-tokenizer";
 import type { CardData } from "@/lib/card-tokenizer";
 import { cart, useCart } from "@/lib/cart-store";
 import { formatMoney, SHIPPING_LABELS } from "@/lib/format";
@@ -19,6 +27,7 @@ import {
   SUGGESTED_ZIP_CODE,
 } from "@/lib/zip-codes";
 import { Alert, Button, Card, Field, inputClass } from "../ui";
+import { useCheckoutConfig } from "@/lib/use-checkout-config";
 import { CardFields } from "./card-fields";
 import type { CardErrors } from "./card-fields";
 import { OrderSummary } from "./order-summary";
@@ -34,6 +43,13 @@ export function Checkout() {
   const router = useRouter();
   const items = useCart();
   const { sellers } = useCatalog();
+  const config = useCheckoutConfig();
+  /** Asaas: sem captura adiada, cartão cifrado com a chave da API. */
+  const asaasKey = config?.cardEncryptionKey ?? null;
+  const tokenizer = useMemo(
+    () => (asaasKey ? encryptingCardTokenizer(asaasKey) : fakeCardTokenizer),
+    [asaasKey],
+  );
 
   const [email, setEmail] = useState("");
   const [zipInput, setZipInput] = useState("");
@@ -113,7 +129,7 @@ export function Checkout() {
     let cardToken: string | undefined;
     if (effectiveMethod === "credit_card") {
       try {
-        cardToken = (await fakeCardTokenizer.tokenize(card)).token;
+        cardToken = (await tokenizer.tokenize(card)).token;
       } catch (err) {
         if (err instanceof CardValidationError) {
           setCardErrors({ [err.field]: err.message });
@@ -441,16 +457,23 @@ export function Checkout() {
                   card={card}
                   errors={cardErrors}
                   onChange={setCard}
+                  testCards={
+                    asaasKey ? ASAAS_SANDBOX_TEST_CARDS : FAKE_TEST_CARDS
+                  }
                 />
                 <p className="text-xs text-(--text-muted)">
-                  O valor fica reservado no cartão e só é cobrado depois que
-                  cada vendedor aceita o pedido.
+                  {asaasKey
+                    ? "No sandbox do Asaas, o valor é cobrado na hora; se um vendedor recusar, a parte dele é estornada."
+                    : "O valor fica reservado no cartão e só é cobrado depois que cada vendedor aceita o pedido."}
                 </p>
               </>
             ) : (
               <p className="text-sm text-(--text-muted)">
                 Depois de confirmar, mostramos o QR Code e o código copia e
-                cola. Na demonstração, um botão simula o pagamento.
+                cola.{" "}
+                {asaasKey
+                  ? "No sandbox do Asaas, um botão confirma o pagamento lá, e a confirmação chega pelo webhook."
+                  : "Na demonstração, um botão simula o pagamento."}
               </p>
             )}
           </Card>

@@ -131,6 +131,7 @@ export function OrderTracking() {
         <PixPanel
           qrCode={order.pix.qrCode}
           expiresAt={order.pix.expiresAt}
+          gateway={order.gateway}
           onSimulatePayment={simulatePixPayment}
           paying={paying}
         />

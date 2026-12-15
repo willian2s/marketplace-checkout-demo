@@ -7,6 +7,11 @@ Object.assign(process.env, {
   NODE_ENV: "test",
   DATABASE_URL: TEST_DATABASE_URL,
   PAYMENT_GATEWAY: "fake",
+  FAKE_GATEWAY_CAPTURE: "deferred",
+  // Sem Asaas nos E2E, mesmo com a chave no .env local: tudo no gateway falso.
+  ASAAS_API_KEY: "",
+  ASAAS_WEBHOOK_TOKEN: "",
+  ASAAS_DEMO_BUYER_CPF: "",
   FAKE_GATEWAY_WEBHOOK_SECRET: "segredo-dos-testes-e2e-com-32-caracteres",
   // Porta fechada até a app subir (`createApp` troca pela porta real): as
   // tarefas da subida não entregam webhooks para outra API local.

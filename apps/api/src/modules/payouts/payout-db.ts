@@ -46,9 +46,11 @@ export async function applyTransferEvent(
   });
   if (!payout) {
     // O webhook chegou antes de a API gravar o id da transferência (a
-    // resposta do gateway e o webhook correm em paralelo). Pedir nova entrega
-    // não é seguro: a Pagar.me tenta só três vezes. O resultado fica guardado
-    // e é aplicado quando o id for gravado (`applyEarlyTransferOutcome`).
+    // resposta do gateway e o webhook correm em paralelo, e há provedores em
+    // que o evento sai junto com a resposta). Pedir nova entrega
+    // atrasaria o repasse, e há provedores que tentam só três vezes. O
+    // resultado fica guardado e é aplicado quando o id for gravado
+    // (`applyEarlyTransferOutcome`).
     await tx.earlyTransferOutcome.createMany({
       data: [{ gateway, transferId, outcome }],
       skipDuplicates: true,

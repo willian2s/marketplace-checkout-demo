@@ -18,6 +18,8 @@ model Seller {
   commissionBps              Int        @map("commission_bps")
   /// Recebedor do vendedor em cada gateway.
   fakeRecipientId            String?    @map("fake_recipient_id")
+  /// Carteira da subconta do vendedor no Asaas (`npm run asaas:sellers`).
+  asaasWalletId              String?    @unique @map("asaas_wallet_id")
   /// Frete grátis do vendedor a partir deste valor em produtos (nulo: nunca).
   freeShippingThresholdCents Int?       @map("free_shipping_threshold_cents")
   /// Prazo de liberação do repasse em dias, contado da cobrança (D+N),

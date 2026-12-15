@@ -5,7 +5,7 @@ import { GatewayRegistry } from "../../payments/gateway.registry";
 import { FakeWebhookDispatcher } from "../../payments/gateways/fake/fake-webhook-dispatcher";
 import { OrdersService } from "../orders/orders.service";
 
-/** Recursos que só existem na demonstração com o gateway falso. */
+/** Recursos que só existem na demonstração (gateway falso e sandbox do Asaas). */
 @Controller("demo")
 export class DemoController {
   constructor(
@@ -27,12 +27,14 @@ export class DemoController {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
     });
-    if (
-      !order?.chargeId ||
-      order.gateway !== "fake" ||
-      order.paymentMethod !== "pix"
-    ) {
+    if (!order?.chargeId || order.paymentMethod !== "pix") {
       throw new NotFoundError("Pedido Pix não encontrado");
+    }
+    if (order.gateway === "asaas") {
+      // Sandbox do Asaas: o pagamento é confirmado lá, e o webhook dele
+      // chega depois (precisa da URL pública configurada no painel).
+      await this.gateways.asaas().confirmSandboxPix(order.chargeId);
+      return this.orders.get(orderId);
     }
     await this.gateways.fake().simulatePixPayment(order.chargeId);
     await this.webhooks.deliverPending();

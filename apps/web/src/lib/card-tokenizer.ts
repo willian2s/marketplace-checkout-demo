@@ -1,9 +1,18 @@
-import { fakeCardToken, scenarioFromCardNumber } from "@checkout-demo/shared";
+import {
+  cardEnvelopeToken,
+  fakeCardToken,
+  scenarioFromCardNumber,
+} from "@checkout-demo/shared";
+import type {
+  CardEncryptionKey,
+  CardEnvelopePayload,
+} from "@checkout-demo/shared";
 
 /**
- * Tokenizador de cartão: roda no navegador e devolve só um token. Número,
- * validade e CVV nunca saem daqui para a nossa API. Com um provedor real
- * (027-07), a implementação chama o SDK dele com a mesma interface.
+ * Tokenizador de cartão: roda no navegador e devolve só um token. No gateway
+ * falso, número, validade e CVV nunca saem daqui. No Asaas, que não tokeniza
+ * no navegador, o "token" é o cartão cifrado com a chave pública da API
+ * (decisão 9 da spec): só a API decifra, em memória, para tokenizar lá.
  */
 export interface CardData {
   number: string;
@@ -74,3 +83,49 @@ export const fakeCardTokenizer: CardTokenizer = {
     };
   },
 };
+
+function toBase64Url(bytes: ArrayBuffer): string {
+  let binary = "";
+  for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+/**
+ * Tokenizador do Asaas: cifra o cartão com a chave pública da API (RSA-OAEP
+ * com SHA-256, Web Crypto). O envelope diz qual chave usou; se a API
+ * reiniciou, ela recusa e o comprador recarrega a página.
+ */
+export function encryptingCardTokenizer(key: CardEncryptionKey): CardTokenizer {
+  return {
+    async tokenize(card) {
+      const digits = validate(card);
+      const [month, year] = card.expiry.trim().split("/");
+      const payload: CardEnvelopePayload = {
+        number: digits,
+        holderName: card.holder.trim(),
+        expiryMonth: month!,
+        expiryYear: `20${year}`,
+        ccv: card.cvv,
+      };
+      const publicKey = await crypto.subtle.importKey(
+        "jwk",
+        { ...key.jwk, alg: "RSA-OAEP-256", ext: true },
+        { name: "RSA-OAEP", hash: "SHA-256" },
+        false,
+        ["encrypt"],
+      );
+      const cipher = await crypto.subtle.encrypt(
+        { name: "RSA-OAEP" },
+        publicKey,
+        new TextEncoder().encode(JSON.stringify(payload)),
+      );
+      return {
+        token: cardEnvelopeToken(key.keyId, toBase64Url(cipher)),
+        last4: digits.slice(-4),
+      };
+    },
+  };
+}

@@ -428,12 +428,14 @@ describe("estornos e webhooks idempotentes (E2E)", () => {
       expect(current.body.status).toBe("paid");
     });
 
-    it("gateway desconhecido responde 404", async () => {
-      await request(app.getHttpServer())
-        .post("/webhooks/stripe")
-        .set("content-type", "application/json")
-        .send({})
-        .expect(404);
+    it("gateway desconhecido ou sem chaves responde 404", async () => {
+      for (const gateway of ["nao-existe", "asaas"]) {
+        await request(app.getHttpServer())
+          .post(`/webhooks/${gateway}`)
+          .set("content-type", "application/json")
+          .send({})
+          .expect(404);
+      }
     });
   });
 });

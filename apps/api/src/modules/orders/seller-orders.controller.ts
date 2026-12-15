@@ -1,5 +1,7 @@
 import { Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
+import { GatewayRegistry } from "../../payments/gateway.registry";
+import type { GatewayName } from "../../payments/gateway.port";
 import { payoutAvailableAt } from "../payouts/payout-db";
 import { OrdersService } from "./orders.service";
 
@@ -12,7 +14,17 @@ export class SellerOrdersController {
   constructor(
     private readonly orders: OrdersService,
     private readonly prisma: PrismaService,
+    private readonly gateways: GatewayRegistry,
   ) {}
+
+  /** O gateway de origem paga o vendedor pelo split da cobrança. */
+  private payoutBySplit(gateway: string): boolean {
+    const name = gateway as GatewayName;
+    return (
+      this.gateways.has(name) &&
+      this.gateways.forOrigin(name).capabilities.nativeSplit
+    );
+  }
 
   @Get()
   async list(@Param("sellerId") sellerId: string) {
@@ -30,42 +42,49 @@ export class SellerOrdersController {
             status: true,
             acceptanceDeadline: true,
             chargedAt: true,
+            gateway: true,
           },
         },
       },
     });
-    return subOrders.map((subOrder) => ({
-      id: subOrder.id,
-      orderId: subOrder.order.id,
-      orderStatus: subOrder.order.status,
-      status: subOrder.status,
-      acceptanceDeadline: subOrder.order.acceptanceDeadline,
-      itemsCents: subOrder.itemsCents,
-      shippingService: subOrder.shippingService,
-      shippingCents: subOrder.shippingCents,
-      discountCents: subOrder.discountCents,
-      sellerCents: subOrder.sellerCents,
-      refundedSellerCents: subOrder.refundedSellerCents,
-      shippedAt: subOrder.shippedAt,
-      deliveredAt: subOrder.deliveredAt,
-      payoutAvailableAt: payoutAvailableAt({
-        chargedAt: subOrder.order.chargedAt,
+    return subOrders.map((subOrder) => {
+      const payoutBySplit = this.payoutBySplit(subOrder.order.gateway);
+      return {
+        id: subOrder.id,
+        orderId: subOrder.order.id,
+        orderStatus: subOrder.order.status,
+        status: subOrder.status,
+        acceptanceDeadline: subOrder.order.acceptanceDeadline,
+        itemsCents: subOrder.itemsCents,
+        shippingService: subOrder.shippingService,
+        shippingCents: subOrder.shippingCents,
+        discountCents: subOrder.discountCents,
+        sellerCents: subOrder.sellerCents,
+        refundedSellerCents: subOrder.refundedSellerCents,
+        shippedAt: subOrder.shippedAt,
         deliveredAt: subOrder.deliveredAt,
-        payoutDelayDays: subOrder.seller.payoutDelayDays,
-      }),
-      payout: subOrder.payout
-        ? {
-            id: subOrder.payout.id,
-            status: subOrder.payout.status,
-            amountCents: subOrder.payout.amountCents,
-            transferredAt: subOrder.payout.transferredAt,
-          }
-        : null,
-      items: subOrder.items.map((item) => ({
-        name: item.name,
-        quantity: item.quantity,
-      })),
-    }));
+        payoutBySplit,
+        payoutAvailableAt: payoutBySplit
+          ? null
+          : payoutAvailableAt({
+              chargedAt: subOrder.order.chargedAt,
+              deliveredAt: subOrder.deliveredAt,
+              payoutDelayDays: subOrder.seller.payoutDelayDays,
+            }),
+        payout: subOrder.payout
+          ? {
+              id: subOrder.payout.id,
+              status: subOrder.payout.status,
+              amountCents: subOrder.payout.amountCents,
+              transferredAt: subOrder.payout.transferredAt,
+            }
+          : null,
+        items: subOrder.items.map((item) => ({
+          name: item.name,
+          quantity: item.quantity,
+        })),
+      };
+    });
   }
 
   @Post(":subOrderId/accept")

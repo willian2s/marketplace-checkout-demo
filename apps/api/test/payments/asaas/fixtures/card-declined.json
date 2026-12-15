@@ -1,0 +1,92 @@
+{
+  "scenario": "card-declined",
+  "recordedAt": "2026-12-15T15:25:55.401Z",
+  "keys": {
+    "charge": "contract:card-declined:charge:4af2e994"
+  },
+  "ids": {
+    "sellerWallet": "0875fe4b-20c2-43e3-9639-a21fde9e96eb"
+  },
+  "interactions": [
+    {
+      "method": "GET",
+      "path": "/payments?externalReference=contract:card-declined:charge:4af2e994",
+      "body": null,
+      "status": 200,
+      "response": {
+        "object": "list",
+        "hasMore": false,
+        "totalCount": 0,
+        "limit": 10,
+        "offset": 0,
+        "data": []
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/customers?externalReference=checkout-demo-buyer",
+      "body": null,
+      "status": 200,
+      "response": {
+        "object": "list",
+        "hasMore": false,
+        "totalCount": 1,
+        "limit": 10,
+        "offset": 0,
+        "data": [
+          {
+            "object": "customer",
+            "id": "cus_000010406083",
+            "dateCreated": "2026-12-15",
+            "name": "Comprador da Demonstração",
+            "email": "redacted",
+            "company": null,
+            "phone": null,
+            "mobilePhone": null,
+            "address": null,
+            "addressNumber": null,
+            "complement": null,
+            "province": null,
+            "postalCode": null,
+            "cpfCnpj": "redacted",
+            "personType": "FISICA",
+            "deleted": false,
+            "additionalEmails": null,
+            "externalReference": "checkout-demo-buyer",
+            "notificationDisabled": true,
+            "observations": null,
+            "municipalInscription": null,
+            "stateInscription": null,
+            "canDelete": true,
+            "cannotBeDeletedReason": null,
+            "canEdit": true,
+            "cannotEditReason": null,
+            "city": null,
+            "cityName": null,
+            "state": null,
+            "country": "Brasil"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/creditCard/tokenizeCreditCard",
+      "body": {
+        "customer": "cus_000010406083",
+        "creditCard": "redacted",
+        "creditCardHolderInfo": "redacted",
+        "remoteIp": "127.0.0.1"
+      },
+      "status": 400,
+      "response": {
+        "errors": [
+          {
+            "code": "invalid_action",
+            "description": "Transação não autorizada. Verifique os dados do cartão de crédito e tente novamente."
+          }
+        ]
+      }
+    }
+  ]
+}

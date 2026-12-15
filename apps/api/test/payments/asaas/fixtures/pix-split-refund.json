@@ -1,0 +1,512 @@
+{
+  "scenario": "pix-split-refund",
+  "recordedAt": "2026-12-15T15:26:20.917Z",
+  "keys": {
+    "pix": "contract:pix-split-refund:pix:380dbac0",
+    "refund": "contract:pix-split-refund:refund:380dbac0"
+  },
+  "ids": {
+    "sellerWallet": "0875fe4b-20c2-43e3-9639-a21fde9e96eb"
+  },
+  "interactions": [
+    {
+      "method": "GET",
+      "path": "/payments?externalReference=contract:pix-split-refund:pix:380dbac0",
+      "body": null,
+      "status": 200,
+      "response": {
+        "object": "list",
+        "hasMore": false,
+        "totalCount": 0,
+        "limit": 10,
+        "offset": 0,
+        "data": []
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/customers?externalReference=checkout-demo-buyer",
+      "body": null,
+      "status": 200,
+      "response": {
+        "object": "list",
+        "hasMore": false,
+        "totalCount": 1,
+        "limit": 10,
+        "offset": 0,
+        "data": [
+          {
+            "object": "customer",
+            "id": "cus_000010406083",
+            "dateCreated": "2026-12-15",
+            "name": "Comprador da Demonstração",
+            "email": "redacted",
+            "company": null,
+            "phone": null,
+            "mobilePhone": null,
+            "address": null,
+            "addressNumber": null,
+            "complement": null,
+            "province": null,
+            "postalCode": null,
+            "cpfCnpj": "redacted",
+            "personType": "FISICA",
+            "deleted": false,
+            "additionalEmails": null,
+            "externalReference": "checkout-demo-buyer",
+            "notificationDisabled": true,
+            "observations": null,
+            "municipalInscription": null,
+            "stateInscription": null,
+            "canDelete": true,
+            "cannotBeDeletedReason": null,
+            "canEdit": true,
+            "cannotEditReason": null,
+            "city": null,
+            "cityName": null,
+            "state": null,
+            "country": "Brasil"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/payments",
+      "body": {
+        "customer": "cus_000010406083",
+        "billingType": "PIX",
+        "value": 50,
+        "dueDate": "2026-12-15",
+        "description": "Pedido da demonstração",
+        "externalReference": "contract:pix-split-refund:pix:380dbac0",
+        "split": [
+          {
+            "walletId": "0875fe4b-20c2-43e3-9639-a21fde9e96eb",
+            "fixedValue": 30
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "object": "payment",
+        "id": "pay_0_zib2mpb1gugtn2",
+        "dateCreated": "2026-12-15",
+        "customer": "cus_000010406083",
+        "checkoutSession": null,
+        "paymentLink": null,
+        "value": 50,
+        "netValue": 49.01,
+        "originalValue": null,
+        "interestValue": null,
+        "description": "Pedido da demonstração",
+        "billingType": "PIX",
+        "pixTransaction": null,
+        "status": "PENDING",
+        "dueDate": "2026-12-15",
+        "originalDueDate": "2026-12-15",
+        "paymentDate": null,
+        "clientPaymentDate": null,
+        "installmentNumber": null,
+        "invoiceUrl": "redacted",
+        "invoiceNumber": "25544947",
+        "walletButtonUrl": null,
+        "externalReference": "contract:pix-split-refund:pix:380dbac0",
+        "deleted": false,
+        "anticipated": false,
+        "anticipable": false,
+        "creditDate": null,
+        "estimatedCreditDate": null,
+        "transactionReceiptUrl": null,
+        "nossoNumero": null,
+        "bankSlipUrl": null,
+        "lastInvoiceViewedDate": null,
+        "lastBankSlipViewedDate": null,
+        "discount": {
+          "value": 0,
+          "limitDate": null,
+          "dueDateLimitDays": 0,
+          "type": "FIXED"
+        },
+        "fine": {
+          "value": 0,
+          "type": "FIXED"
+        },
+        "interest": {
+          "value": 0,
+          "type": "PERCENTAGE"
+        },
+        "split": [
+          {
+            "id": "50b373fd-51c5-466d-815c-149850389ad5",
+            "walletId": "0875fe4b-20c2-43e3-9639-a21fde9e96eb",
+            "fixedValue": 30,
+            "percentualValue": null,
+            "totalValue": 30,
+            "cancellationReason": null,
+            "status": "PENDING",
+            "externalReference": null,
+            "description": null
+          }
+        ],
+        "postalService": false,
+        "escrow": null,
+        "refunds": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/payments/pay_0_zib2mpb1gugtn2/pixQrCode",
+      "body": null,
+      "status": 200,
+      "response": {
+        "success": true,
+        "encodedImage": "redacted",
+        "payload": "redacted",
+        "expirationDate": "2027-12-15 23:59:59",
+        "description": "Pedido da demonstracao"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/sandbox/payment/pay_0_zib2mpb1gugtn2/confirm",
+      "body": null,
+      "status": 200,
+      "response": {
+        "object": "payment",
+        "id": "pay_0_zib2mpb1gugtn2",
+        "dateCreated": "2026-12-15",
+        "customer": "cus_000010406083",
+        "checkoutSession": null,
+        "paymentLink": null,
+        "value": 50,
+        "netValue": 49.01,
+        "originalValue": null,
+        "interestValue": null,
+        "description": "Pedido da demonstração",
+        "billingType": "PIX",
+        "confirmedDate": "2026-12-15",
+        "pixTransaction": "9c7068b2-d361-4bd7-9d8c-945f0e95e90a",
+        "pixQrCodeId": "25c20f49-da9f-4b93-8b7b-cb66c4ab4c0b",
+        "status": "RECEIVED",
+        "dueDate": "2026-12-15",
+        "originalDueDate": "2026-12-15",
+        "paymentDate": "2026-12-15",
+        "clientPaymentDate": "2026-12-15",
+        "installmentNumber": null,
+        "invoiceUrl": "redacted",
+        "invoiceNumber": "25544947",
+        "walletButtonUrl": null,
+        "externalReference": "contract:pix-split-refund:pix:380dbac0",
+        "deleted": false,
+        "anticipated": false,
+        "anticipable": false,
+        "creditDate": "2026-12-15",
+        "estimatedCreditDate": "2026-12-15",
+        "transactionReceiptUrl": "redacted",
+        "nossoNumero": null,
+        "bankSlipUrl": null,
+        "lastInvoiceViewedDate": null,
+        "lastBankSlipViewedDate": null,
+        "discount": {
+          "value": 0,
+          "limitDate": null,
+          "dueDateLimitDays": 0,
+          "type": "FIXED"
+        },
+        "fine": {
+          "value": 0,
+          "type": "FIXED"
+        },
+        "interest": {
+          "value": 0,
+          "type": "PERCENTAGE"
+        },
+        "split": [
+          {
+            "id": "50b373fd-51c5-466d-815c-149850389ad5",
+            "walletId": "0875fe4b-20c2-43e3-9639-a21fde9e96eb",
+            "fixedValue": 30,
+            "percentualValue": null,
+            "totalValue": 30,
+            "cancellationReason": null,
+            "status": "DONE",
+            "externalReference": null,
+            "description": null
+          }
+        ],
+        "postalService": false,
+        "escrow": null,
+        "refunds": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/payments/pay_0_zib2mpb1gugtn2",
+      "body": null,
+      "status": 200,
+      "response": {
+        "object": "payment",
+        "id": "pay_0_zib2mpb1gugtn2",
+        "dateCreated": "2026-12-15",
+        "customer": "cus_000010406083",
+        "checkoutSession": null,
+        "paymentLink": null,
+        "value": 50,
+        "netValue": 49.01,
+        "originalValue": null,
+        "interestValue": null,
+        "description": "Pedido da demonstração",
+        "billingType": "PIX",
+        "confirmedDate": "2026-12-15",
+        "pixTransaction": "9c7068b2-d361-4bd7-9d8c-945f0e95e90a",
+        "pixQrCodeId": "25c20f49-da9f-4b93-8b7b-cb66c4ab4c0b",
+        "status": "RECEIVED",
+        "dueDate": "2026-12-15",
+        "originalDueDate": "2026-12-15",
+        "paymentDate": "2026-12-15",
+        "clientPaymentDate": "2026-12-15",
+        "installmentNumber": null,
+        "invoiceUrl": "redacted",
+        "invoiceNumber": "25544947",
+        "walletButtonUrl": null,
+        "externalReference": "contract:pix-split-refund:pix:380dbac0",
+        "deleted": false,
+        "anticipated": false,
+        "anticipable": false,
+        "creditDate": "2026-12-15",
+        "estimatedCreditDate": "2026-12-15",
+        "transactionReceiptUrl": "redacted",
+        "nossoNumero": null,
+        "bankSlipUrl": null,
+        "lastInvoiceViewedDate": null,
+        "lastBankSlipViewedDate": null,
+        "discount": {
+          "value": 0,
+          "limitDate": null,
+          "dueDateLimitDays": 0,
+          "type": "FIXED"
+        },
+        "fine": {
+          "value": 0,
+          "type": "FIXED"
+        },
+        "interest": {
+          "value": 0,
+          "type": "PERCENTAGE"
+        },
+        "split": [
+          {
+            "id": "50b373fd-51c5-466d-815c-149850389ad5",
+            "walletId": "0875fe4b-20c2-43e3-9639-a21fde9e96eb",
+            "fixedValue": 30,
+            "percentualValue": null,
+            "totalValue": 30,
+            "cancellationReason": null,
+            "status": "DONE",
+            "externalReference": null,
+            "description": null
+          }
+        ],
+        "postalService": false,
+        "escrow": null,
+        "refunds": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/payments/pay_0_zib2mpb1gugtn2/refund",
+      "body": {
+        "value": 20,
+        "description": "Estorno contract:pix-split-refund:refund:380dbac0",
+        "splitRefunds": [
+          {
+            "id": "50b373fd-51c5-466d-815c-149850389ad5",
+            "value": 12
+          }
+        ]
+      },
+      "status": 400,
+      "response": {
+        "errors": [
+          {
+            "code": "invalid_action",
+            "description": "Não é possível solicitar estorno para essa cobrança no momento. Tente novamente em alguns instantes."
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/payments/pay_0_zib2mpb1gugtn2",
+      "body": null,
+      "status": 200,
+      "response": {
+        "object": "payment",
+        "id": "pay_0_zib2mpb1gugtn2",
+        "dateCreated": "2026-12-15",
+        "customer": "cus_000010406083",
+        "checkoutSession": null,
+        "paymentLink": null,
+        "value": 50,
+        "netValue": 49.01,
+        "originalValue": null,
+        "interestValue": null,
+        "description": "Pedido da demonstração",
+        "billingType": "PIX",
+        "confirmedDate": "2026-12-15",
+        "pixTransaction": "9c7068b2-d361-4bd7-9d8c-945f0e95e90a",
+        "pixQrCodeId": "25c20f49-da9f-4b93-8b7b-cb66c4ab4c0b",
+        "status": "RECEIVED",
+        "dueDate": "2026-12-15",
+        "originalDueDate": "2026-12-15",
+        "paymentDate": "2026-12-15",
+        "clientPaymentDate": "2026-12-15",
+        "installmentNumber": null,
+        "invoiceUrl": "redacted",
+        "invoiceNumber": "25544947",
+        "walletButtonUrl": null,
+        "externalReference": "contract:pix-split-refund:pix:380dbac0",
+        "deleted": false,
+        "anticipated": false,
+        "anticipable": false,
+        "creditDate": "2026-12-15",
+        "estimatedCreditDate": "2026-12-15",
+        "transactionReceiptUrl": "redacted",
+        "nossoNumero": null,
+        "bankSlipUrl": null,
+        "lastInvoiceViewedDate": null,
+        "lastBankSlipViewedDate": null,
+        "discount": {
+          "value": 0,
+          "limitDate": null,
+          "dueDateLimitDays": 0,
+          "type": "FIXED"
+        },
+        "fine": {
+          "value": 0,
+          "type": "FIXED"
+        },
+        "interest": {
+          "value": 0,
+          "type": "PERCENTAGE"
+        },
+        "split": [
+          {
+            "id": "50b373fd-51c5-466d-815c-149850389ad5",
+            "walletId": "0875fe4b-20c2-43e3-9639-a21fde9e96eb",
+            "fixedValue": 30,
+            "percentualValue": null,
+            "totalValue": 30,
+            "cancellationReason": null,
+            "status": "DONE",
+            "externalReference": null,
+            "description": null
+          }
+        ],
+        "postalService": false,
+        "escrow": null,
+        "refunds": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/payments/pay_0_zib2mpb1gugtn2/refund",
+      "body": {
+        "value": 20,
+        "description": "Estorno contract:pix-split-refund:refund:380dbac0",
+        "splitRefunds": [
+          {
+            "id": "50b373fd-51c5-466d-815c-149850389ad5",
+            "value": 12
+          }
+        ]
+      },
+      "status": 200,
+      "response": {
+        "object": "payment",
+        "id": "pay_0_zib2mpb1gugtn2",
+        "dateCreated": "2026-12-15",
+        "customer": "cus_000010406083",
+        "checkoutSession": null,
+        "paymentLink": null,
+        "value": 50,
+        "netValue": 49.01,
+        "originalValue": null,
+        "interestValue": null,
+        "description": "Pedido da demonstração",
+        "billingType": "PIX",
+        "confirmedDate": "2026-12-15",
+        "pixTransaction": "9c7068b2-d361-4bd7-9d8c-945f0e95e90a",
+        "pixQrCodeId": "25c20f49-da9f-4b93-8b7b-cb66c4ab4c0b",
+        "status": "RECEIVED",
+        "dueDate": "2026-12-15",
+        "originalDueDate": "2026-12-15",
+        "paymentDate": "2026-12-15",
+        "clientPaymentDate": "2026-12-15",
+        "installmentNumber": null,
+        "invoiceUrl": "redacted",
+        "invoiceNumber": "25544947",
+        "walletButtonUrl": null,
+        "externalReference": "contract:pix-split-refund:pix:380dbac0",
+        "deleted": false,
+        "anticipated": false,
+        "anticipable": false,
+        "creditDate": "2026-12-15",
+        "estimatedCreditDate": "2026-12-15",
+        "transactionReceiptUrl": "redacted",
+        "nossoNumero": null,
+        "bankSlipUrl": null,
+        "lastInvoiceViewedDate": null,
+        "lastBankSlipViewedDate": null,
+        "discount": {
+          "value": 0,
+          "limitDate": null,
+          "dueDateLimitDays": 0,
+          "type": "FIXED"
+        },
+        "fine": {
+          "value": 0,
+          "type": "FIXED"
+        },
+        "interest": {
+          "value": 0,
+          "type": "PERCENTAGE"
+        },
+        "split": [
+          {
+            "id": "50b373fd-51c5-466d-815c-149850389ad5",
+            "walletId": "0875fe4b-20c2-43e3-9639-a21fde9e96eb",
+            "fixedValue": 30,
+            "percentualValue": null,
+            "totalValue": 30,
+            "cancellationReason": null,
+            "status": "DONE",
+            "externalReference": null,
+            "description": null
+          }
+        ],
+        "postalService": false,
+        "escrow": null,
+        "refunds": [
+          {
+            "dateCreated": "2026-12-15 12:26:27",
+            "status": "AWAITING_CRITICAL_ACTION_AUTHORIZATION",
+            "value": 20,
+            "endToEndIdentifier": null,
+            "transactionReceiptUrl": null,
+            "description": "Estorno contract:pix-split-refund:refund:380dbac0",
+            "effectiveDate": null,
+            "refundedSplits": [
+              {
+                "id": "50b373fd-51c5-466d-815c-149850389ad5",
+                "value": 12,
+                "done": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

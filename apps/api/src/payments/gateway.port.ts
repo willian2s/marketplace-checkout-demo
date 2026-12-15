@@ -6,7 +6,7 @@ import type { Cents } from "@checkout-demo/shared";
  * fica no adaptador (`gateways/*`).
  */
 
-export const GATEWAY_NAMES = ["fake", "pagarme"] as const;
+export const GATEWAY_NAMES = ["fake", "asaas"] as const;
 export type GatewayName = (typeof GATEWAY_NAMES)[number];
 
 export type PaymentMethod = "credit_card" | "pix";
@@ -20,6 +20,26 @@ export type GatewayChargeStatus =
   | "partially_refunded"
   | "refunded";
 
+/**
+ * O que o provedor sabe fazer. O domínio escolhe o caminho por aqui, nunca
+ * pelo nome do gateway.
+ */
+export interface GatewayCapabilities {
+  /**
+   * Reserva no cartão e captura depois, total ou parcial (`authorizeCard` e
+   * `capture`). Sem isso, o cartão é cobrado na criação, já com o split
+   * (`chargeCard`), como o Pix: o aceite não captura nada e a recusa vira
+   * estorno da parte do vendedor.
+   */
+  deferredCapture: boolean;
+  /**
+   * O split da cobrança paga cada vendedor na carteira dele, sem
+   * transferência separada. Sem isso, a cobrança fica com a plataforma e o
+   * vendedor recebe pelo repasse (`transfer`).
+   */
+  nativeSplit: boolean;
+}
+
 /** Uma parte do split, por recebedor. A soma das partes é o valor cobrado. */
 export interface SplitRule {
   recipientId: string;
@@ -28,6 +48,16 @@ export interface SplitRule {
   liable: boolean;
   /** Paga a taxa do gateway. Exatamente uma regra deve ter `true`. */
   chargeProcessingFee: boolean;
+}
+
+/**
+ * Quanto de um estorno sai de cada recebedor com split nativo (a plataforma
+ * responde pelo restante). Sem split nativo, o estorno sai todo da
+ * plataforma, que ainda tem o valor, e a regra é ignorada.
+ */
+export interface RefundSplitRule {
+  recipientId: string;
+  amount: Cents;
 }
 
 export interface GatewayCharge {
@@ -92,6 +122,7 @@ export interface IncomingWebhook {
 
 export interface PaymentGateway {
   readonly name: GatewayName;
+  readonly capabilities: GatewayCapabilities;
 
   createRecipient(input: {
     name: string;
@@ -102,6 +133,17 @@ export interface PaymentGateway {
   authorizeCard(input: {
     cardToken: string;
     amount: Cents;
+    idempotencyKey: string;
+  }): Promise<GatewayCharge>;
+
+  /**
+   * Cobra o cartão na hora, já com o split (provedor sem `deferredCapture`).
+   * Recusa do emissor não é erro: volta como cobrança `failed`, com o motivo.
+   */
+  chargeCard(input: {
+    cardToken: string;
+    amount: Cents;
+    split: SplitRule[];
     idempotencyKey: string;
   }): Promise<GatewayCharge>;
 
@@ -127,22 +169,40 @@ export interface PaymentGateway {
     idempotencyKey: string;
   }): Promise<GatewayCharge>;
 
-  /** Estorno total ou parcial de uma cobrança paga. */
+  /**
+   * Estorno total ou parcial de uma cobrança paga. `split` diz quanto sai de
+   * cada vendedor quando o split é nativo (ver `RefundSplitRule`).
+   * `alreadyRefunded` é quanto da cobrança o domínio sabe estornado antes
+   * deste estorno: o provedor sem chave de idempotência compara com o total
+   * dele para saber se uma repetição já aconteceu. Os estornos de um pedido
+   * são concluídos um de cada vez, em ordem, para esse número ser exato.
+   */
   refund(input: {
     chargeId: string;
     amount: Cents;
+    split?: RefundSplitRule[];
+    alreadyRefunded?: Cents;
     idempotencyKey: string;
   }): Promise<GatewayCharge>;
 
-  /** Transferência do saldo de um recebedor; a confirmação chega por webhook. */
+  /**
+   * Repasse ao recebedor da parte dele numa cobrança (provedor sem
+   * `nativeSplit`); a confirmação chega por webhook. `sourceChargeId` é a
+   * cobrança de origem, para o provedor que liga a transferência a ela.
+   */
   transfer(input: {
     recipientId: string;
     amount: Cents;
+    sourceChargeId: string;
     idempotencyKey: string;
   }): Promise<GatewayTransfer>;
 
   getCharge(chargeId: string): Promise<GatewayCharge>;
 
-  /** Verifica a autenticidade e normaliza o evento. Lança `InvalidWebhookError`. */
-  parseWebhook(webhook: IncomingWebhook): GatewayEvent;
+  /**
+   * Verifica a autenticidade e normaliza o evento. Lança `InvalidWebhookError`.
+   * Devolve `null` para um evento autêntico que o domínio não usa (o provedor
+   * real manda mais tipos do que os da porta).
+   */
+  parseWebhook(webhook: IncomingWebhook): GatewayEvent | null;
 }

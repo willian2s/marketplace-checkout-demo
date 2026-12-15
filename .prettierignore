@@ -7,3 +7,6 @@ package-lock.json
 .next-e2e
 test-results
 playwright-report
+
+# Respostas gravadas do Asaas (npm run asaas:record)
+apps/api/test/payments/asaas/fixtures/

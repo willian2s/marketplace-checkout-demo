@@ -13,7 +13,10 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "test:e2e": "prisma generate && vitest run -c vitest.e2e.config.mts"
+    "test:e2e": "prisma generate && vitest run -c vitest.e2e.config.mts",
+    "asaas:record": "tsx scripts/record-asaas-fixtures.ts",
+    "asaas:sellers": "tsx scripts/asaas-sellers.ts",
+    "asaas:webhook": "tsx scripts/asaas-webhook.ts"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.12",

@@ -15,11 +15,13 @@ import {
   InvalidWebhookError,
 } from "../../gateway.errors";
 import type {
+  GatewayCapabilities,
   GatewayCharge,
   GatewayEvent,
   GatewayTransfer,
   IncomingWebhook,
   PaymentGateway,
+  RefundSplitRule,
   SplitRule,
 } from "../../gateway.port";
 import { assertValidSplit } from "../../split";
@@ -37,8 +39,18 @@ import { FAKE_SIGNATURE_HEADER, isValidSignature } from "./webhook-signature";
  */
 export const FAKE_BLOCKED_RECIPIENT_SUFFIX = "_blocked";
 
+/**
+ * Como o gateway falso cobra: `deferred` reserva e captura depois (o padrão,
+ * como a maioria dos adquirentes); `immediate` cobra o cartão na hora, com
+ * split nativo, como o Asaas. O segundo modo existe para testar e demonstrar
+ * o caminho do provedor sem captura adiada sem credenciais.
+ */
+export type FakeCaptureMode = "deferred" | "immediate";
+
 export interface FakeGatewayOptions {
   webhookSecret: string;
+  /** Lido a cada uso: os testes trocam o modo sem recriar o gateway. */
+  captureMode?: () => FakeCaptureMode;
   now?: () => Date;
   newId?: (prefix: string) => string;
 }
@@ -52,6 +64,7 @@ export interface FakeGatewayOptions {
 export class FakeGateway implements PaymentGateway {
   readonly name = "fake" as const;
   private readonly now: () => Date;
+  private readonly captureMode: () => FakeCaptureMode;
   private readonly newId: (prefix: string) => string;
 
   constructor(
@@ -59,9 +72,15 @@ export class FakeGateway implements PaymentGateway {
     private readonly options: FakeGatewayOptions,
   ) {
     this.now = options.now ?? (() => new Date());
+    this.captureMode = options.captureMode ?? (() => "deferred");
     this.newId =
       options.newId ??
       ((prefix) => `${prefix}_${randomUUID().replaceAll("-", "")}`);
+  }
+
+  get capabilities(): GatewayCapabilities {
+    const immediate = this.captureMode() === "immediate";
+    return { deferredCapture: !immediate, nativeSplit: immediate };
   }
 
   async createRecipient(input: { name: string; idempotencyKey: string }) {
@@ -136,6 +155,32 @@ export class FakeGateway implements PaymentGateway {
       throw new GatewayTimeoutError("Tempo esgotado (cenário de teste)");
     }
     return this.toCharge(charge);
+  }
+
+  /**
+   * Cobrança imediata: reserva e captura o total com o split, cada passo com
+   * a própria chave derivada. Repetir com a mesma chave devolve a mesma
+   * cobrança, inclusive depois de um tempo esgotado na reserva.
+   */
+  async chargeCard(input: {
+    cardToken: string;
+    amount: Cents;
+    split: SplitRule[];
+    idempotencyKey: string;
+  }): Promise<GatewayCharge> {
+    assertValidSplit(input.amount, input.split);
+    const authorized = await this.authorizeCard({
+      cardToken: input.cardToken,
+      amount: input.amount,
+      idempotencyKey: `${input.idempotencyKey}:authorize`,
+    });
+    if (authorized.status !== "authorized") return authorized;
+    return this.capture({
+      chargeId: authorized.id,
+      amount: input.amount,
+      split: input.split,
+      idempotencyKey: `${input.idempotencyKey}:capture`,
+    });
   }
 
   async createPixCharge(input: {
@@ -284,16 +329,20 @@ export class FakeGateway implements PaymentGateway {
   async refund(input: {
     chargeId: string;
     amount: Cents;
+    split?: RefundSplitRule[];
     idempotencyKey: string;
   }): Promise<GatewayCharge> {
     this.assertPositive(input.amount);
+    const refundSplit = this.capabilities.nativeSplit
+      ? (input.split ?? [])
+      : [];
 
     const charge = await this.store.transaction(async (tx) => {
       await this.idempotent(
         tx,
         "refund",
         input.idempotencyKey,
-        { chargeId: input.chargeId, amount: input.amount },
+        { chargeId: input.chargeId, amount: input.amount, split: refundSplit },
         async () => {
           const record = await this.mustFindCharge(tx, input.chargeId);
           if (
@@ -311,6 +360,24 @@ export class FakeGateway implements PaymentGateway {
           if (input.amount > refundable) {
             throw new GatewayInvalidOperationError(
               "Estorno maior que o saldo da cobrança",
+            );
+          }
+          // Split nativo: cada vendedor devolve no máximo o que recebeu.
+          const fromSellers = add(
+            cents(0),
+            ...refundSplit.map((rule) => rule.amount),
+          );
+          const unknown = refundSplit.find(
+            (rule) =>
+              !record.split?.some(
+                (part) =>
+                  part.recipientId === rule.recipientId &&
+                  part.amount >= rule.amount,
+              ),
+          );
+          if (fromSellers > input.amount || unknown) {
+            throw new GatewayInvalidOperationError(
+              "Split do estorno fora do split da cobrança",
             );
           }
           record.refundedAmount = add(record.refundedAmount, input.amount);

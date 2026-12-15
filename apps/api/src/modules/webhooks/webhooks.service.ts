@@ -10,7 +10,7 @@ import type {
 import { recordEvent } from "../orders/order-db";
 import { OrdersService } from "../orders/orders.service";
 
-export type WebhookOutcome = "processed" | "duplicate";
+export type WebhookOutcome = "processed" | "duplicate" | "ignored";
 
 /**
  * Recebe webhooks: verifica a autenticidade antes de qualquer coisa, depois
@@ -34,6 +34,12 @@ export class WebhooksService {
   ): Promise<WebhookOutcome> {
     // Lança `InvalidWebhookError` (401) sem tocar no banco.
     const event = this.gateways.forOrigin(gatewayName).parseWebhook(webhook);
+    if (!event) {
+      // Autêntico, mas de um tipo que o domínio não usa: 200 sem gravar nada,
+      // para o provedor não reenviar.
+      this.logger.log(`Webhook ${gatewayName} ignorado (tipo não usado)`);
+      return "ignored";
+    }
 
     const outcome = await this.prisma.$transaction(async (tx) => {
       // `ON CONFLICT DO NOTHING`: a repetição não aborta a transação, e uma

@@ -9,8 +9,15 @@ type OrderRow = Prisma.OrderGetPayload<{
   };
 }>;
 
-/** O que a API devolve de um pedido. Nunca inclui o hash do e-mail nem dados do cartão. */
-export function toOrderView(order: OrderRow) {
+/**
+ * O que a API devolve de um pedido. Nunca inclui o hash do e-mail nem dados
+ * do cartão. `payoutBySplit`: o gateway de origem paga o vendedor pelo split
+ * da cobrança (split nativo), sem repasse a pedir.
+ */
+export function toOrderView(
+  order: OrderRow,
+  { payoutBySplit }: { payoutBySplit: boolean },
+) {
   return {
     id: order.id,
     status: order.status,
@@ -44,14 +51,18 @@ export function toOrderView(order: OrderRow) {
       sellerCents: subOrder.sellerCents,
       refundedCents:
         subOrder.refundedPlatformCents + subOrder.refundedSellerCents,
-      /** A partir de quando o repasse deste subpedido pode ser pedido. */
       shippedAt: subOrder.shippedAt,
       deliveredAt: subOrder.deliveredAt,
-      payoutAvailableAt: payoutAvailableAt({
-        chargedAt: order.chargedAt,
-        deliveredAt: subOrder.deliveredAt,
-        payoutDelayDays: subOrder.seller.payoutDelayDays,
-      }),
+      /** O vendedor recebe pelo split da cobrança: não há repasse a pedir. */
+      payoutBySplit,
+      /** A partir de quando o repasse deste subpedido pode ser pedido. */
+      payoutAvailableAt: payoutBySplit
+        ? null
+        : payoutAvailableAt({
+            chargedAt: order.chargedAt,
+            deliveredAt: subOrder.deliveredAt,
+            payoutDelayDays: subOrder.seller.payoutDelayDays,
+          }),
       payout: subOrder.payout
         ? {
             id: subOrder.payout.id,

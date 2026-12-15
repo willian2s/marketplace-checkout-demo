@@ -1,3 +1,4 @@
+import type { CardEncryptionKey } from "@checkout-demo/shared";
 import { API_URL } from "./config";
 
 /** Formato dos dados que a API devolve (`apps/api`), só o que as telas usam. */
@@ -63,9 +64,17 @@ export interface Payout {
   transferredAt: string | null;
 }
 
+/** Gateway dos pedidos novos, dito pela API (`GET /checkout/config`). */
+export interface CheckoutConfig {
+  gateway: "fake" | "asaas";
+  /** Chave para cifrar o cartão no navegador (Asaas); nula no gateway falso. */
+  cardEncryptionKey: CardEncryptionKey | null;
+}
+
 export interface OrderView {
   id: string;
   status: string;
+  gateway: string;
   paymentMethod: PaymentMethod;
   totalCents: number;
   capturedCents: number;
@@ -92,6 +101,8 @@ export interface OrderView {
     refundedCents: number;
     shippedAt: string | null;
     deliveredAt: string | null;
+    /** O vendedor recebe pelo split da cobrança (Asaas): sem repasse a pedir. */
+    payoutBySplit: boolean;
     payoutAvailableAt: string | null;
     payout: Payout | null;
     items: { name: string; quantity: number; unitPriceCents: number }[];
@@ -118,6 +129,7 @@ export interface SellerSubOrder {
   refundedSellerCents: number;
   shippedAt: string | null;
   deliveredAt: string | null;
+  payoutBySplit: boolean;
   payoutAvailableAt: string | null;
   payout: Payout | null;
   items: { name: string; quantity: number }[];
@@ -197,6 +209,7 @@ export function newIdempotencyKey(prefix: string): string {
 export const api = {
   health: () => request<{ status: string }>("/health"),
   catalog: () => request<CatalogSeller[]>("/catalog"),
+  checkoutConfig: () => request<CheckoutConfig>("/checkout/config"),
   quote: (input: CartInput) =>
     request<CartQuote>("/cart/quote", { method: "POST", body: input }),
   createOrder: (

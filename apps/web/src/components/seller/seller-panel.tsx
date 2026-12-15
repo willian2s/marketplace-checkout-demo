@@ -210,11 +210,13 @@ export function SellerPanel() {
                       : subOrder.shippedAt
                         ? `Enviado em ${formatDate(subOrder.shippedAt)}`
                         : null}
-                    {subOrder.payout
-                      ? ` · ${label(PAYOUT_STATUS_LABELS, subOrder.payout.status)}`
-                      : subOrder.payoutAvailableAt
-                        ? ` · Repasse liberado a partir de ${formatDate(subOrder.payoutAvailableAt)}`
-                        : null}
+                    {subOrder.payoutBySplit
+                      ? " · Recebe pelo split da cobrança, direto na carteira"
+                      : subOrder.payout
+                        ? ` · ${label(PAYOUT_STATUS_LABELS, subOrder.payout.status)}`
+                        : subOrder.payoutAvailableAt
+                          ? ` · Repasse liberado a partir de ${formatDate(subOrder.payoutAvailableAt)}`
+                          : null}
                   </p>
 
                   <div className="mt-auto flex flex-wrap gap-2">

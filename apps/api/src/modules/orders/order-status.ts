@@ -8,9 +8,11 @@
 export const ORDER_STATUSES = [
   "pending_payment", // cartão sendo autorizado ou Pix aguardando pagamento
   "authorized", // cartão com valor reservado, aguardando os vendedores
-  "paid", // Pix pago, aguardando os vendedores
+  // Cobrado na hora, aguardando os vendedores: Pix pago, ou cartão num
+  // gateway sem captura adiada (Asaas).
+  "paid",
   "captured", // cartão capturado (total ou parcial) depois dos aceites
-  "settled", // Pix com todas as respostas (recusas já estornadas)
+  "settled", // cobrado na hora, com todas as respostas (recusas já estornadas)
   "canceled", // nenhum vendedor aceitou: autorização liberada
   "payment_failed", // recusado, gateway indisponível ou Pix vencido
   "partially_refunded",

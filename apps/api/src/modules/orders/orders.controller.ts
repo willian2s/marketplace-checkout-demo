@@ -7,6 +7,7 @@ import {
   Param,
   Post,
 } from "@nestjs/common";
+import { CARD_TOKEN_MAX_LENGTH } from "@checkout-demo/shared";
 import { z } from "zod";
 import { IDEMPOTENCY_KEY_PATTERN } from "../../common/idempotency";
 import { ZodValidationPipe } from "../../common/zod-validation.pipe";
@@ -25,7 +26,7 @@ const createOrderSchema = z
     shipping: shippingChoiceSchema.extend({ quoteId: z.uuid().optional() }),
     couponCode: couponCodeSchema.optional(),
     paymentMethod: z.enum(["credit_card", "pix"]),
-    cardToken: z.string().min(1).max(200).optional(),
+    cardToken: z.string().min(1).max(CARD_TOKEN_MAX_LENGTH).optional(),
     buyerEmail: z.email().max(254),
   })
   .refine((body) => body.paymentMethod !== "credit_card" || body.cardToken, {

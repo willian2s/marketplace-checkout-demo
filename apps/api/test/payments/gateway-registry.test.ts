@@ -5,14 +5,14 @@ import type { PaymentGateway } from "../../src/payments/gateway.port";
 import { GatewayRegistry } from "../../src/payments/gateway.registry";
 
 const fakeGateway = { name: "fake" } as PaymentGateway;
-const pagarmeGateway = { name: "pagarme" } as PaymentGateway;
+const asaasGateway = { name: "asaas" } as PaymentGateway;
 
 describe("GatewayRegistry", () => {
   it("pedidos novos usam o gateway configurado; os antigos, o de origem", () => {
-    const registry = new GatewayRegistry([fakeGateway, pagarmeGateway], {
-      PAYMENT_GATEWAY: "pagarme",
+    const registry = new GatewayRegistry([fakeGateway, asaasGateway], {
+      PAYMENT_GATEWAY: "asaas",
     } as Env);
-    expect(registry.forNewOrders()).toBe(pagarmeGateway);
+    expect(registry.forNewOrders()).toBe(asaasGateway);
     expect(registry.forOrigin("fake")).toBe(fakeGateway);
   });
 
@@ -20,6 +20,6 @@ describe("GatewayRegistry", () => {
     const registry = new GatewayRegistry([fakeGateway], {
       PAYMENT_GATEWAY: "fake",
     } as Env);
-    expect(() => registry.forOrigin("pagarme")).toThrow(GatewayNotFoundError);
+    expect(() => registry.forOrigin("asaas")).toThrow(GatewayNotFoundError);
   });
 });

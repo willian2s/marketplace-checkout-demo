@@ -19,6 +19,7 @@ import { lockOrder, moveOrder, recordEvent } from "../orders/order-db";
 import type { OrderStatus } from "../orders/order-status";
 import { OrdersService } from "../orders/orders.service";
 import { ACTIVE_PAYOUT_STATUSES } from "../payouts/payout-db";
+import { sellerRecipientFor } from "../orders/recipients";
 import type { OrderView } from "../orders/order.view";
 import {
   allocateRefund,
@@ -170,7 +171,8 @@ export class RefundsService {
       }
       // A parte do vendedor já repassada (ou em repasse) não está mais com a
       // plataforma: estornar dela exigiria cobrar o vendedor de volta, fora
-      // do escopo da demonstração.
+      // do escopo da demonstração. Com split nativo não há repasse: o
+      // estorno tira a parte do vendedor da carteira dele.
       for (const line of lines) {
         const payout = order.subOrders.find(
           (subOrder) => subOrder.id === line.subOrderId,
@@ -226,18 +228,56 @@ export class RefundsService {
   private async complete(refundId: string): Promise<void> {
     const refund = await this.prisma.refund.findUnique({
       where: { id: refundId },
-      include: { order: true },
+      include: {
+        order: true,
+        allocations: { include: { subOrder: { include: { seller: true } } } },
+      },
     });
     if (!refund) throw new NotFoundError("Estorno não encontrado");
     if (refund.status !== "pending") return;
     const { order } = refund;
-    const gateway = this.gateways.forOrigin(order.gateway as GatewayName);
+    const gatewayName = order.gateway as GatewayName;
+    const gateway = this.gateways.forOrigin(gatewayName);
+
+    // Um estorno de cada vez por pedido, do mais antigo para o mais novo: o
+    // `alreadyRefunded` abaixo só é exato assim. Os de trás ficam pendentes
+    // e são concluídos na vez deles (tarefa periódica).
+    const older = await this.prisma.refund.findFirst({
+      where: {
+        orderId: order.id,
+        status: "pending",
+        OR: [
+          { createdAt: { lt: refund.createdAt } },
+          { createdAt: refund.createdAt, id: { lt: refund.id } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (older) return;
+
+    const split = gateway.capabilities.nativeSplit
+      ? refund.allocations
+          .filter((allocation) => allocation.sellerCents > 0)
+          .map((allocation) => ({
+            recipientId: sellerRecipientFor(
+              allocation.subOrder.seller,
+              gatewayName,
+            ),
+            amount: cents(allocation.sellerCents),
+          }))
+      : undefined;
+    const { refundedCents } = await this.prisma.order.findUniqueOrThrow({
+      where: { id: order.id },
+      select: { refundedCents: true },
+    });
 
     try {
       await withGatewayRetry(() =>
         gateway.refund({
           chargeId: order.chargeId!,
           amount: cents(refund.amountCents),
+          split,
+          alreadyRefunded: cents(refundedCents),
           idempotencyKey: `refund:${refund.id}`,
         }),
       );

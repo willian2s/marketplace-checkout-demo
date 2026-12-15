@@ -288,7 +288,7 @@ describe("pedidos com split e captura após aceite (E2E)", () => {
   it("captura usa o gateway de origem mesmo com outro configurado para pedidos novos", async () => {
     const order = (await postOrder(app, cardOrder(TWO_SELLERS))).body;
     const env = app.get<Env>(ENV);
-    env.PAYMENT_GATEWAY = "pagarme";
+    env.PAYMENT_GATEWAY = "asaas";
     try {
       await respond(app, AURORA, subOrderOf(order, AURORA), "accept").expect(
         200,

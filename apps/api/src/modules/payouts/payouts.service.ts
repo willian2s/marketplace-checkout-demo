@@ -158,6 +158,18 @@ export class PayoutsService {
         throw new ConflictError("Subpedido já tem repasse");
       }
       const { order } = subOrder;
+      // Com split nativo, a parte do vendedor cai na carteira dele pela
+      // própria cobrança, na data de crédito do provedor (decisão 8).
+      if (
+        this.gateways.forOrigin(order.gateway as GatewayName).capabilities
+          .nativeSplit
+      ) {
+        throw new BusinessRuleError(
+          409,
+          "payout_by_split",
+          "Repasse pelo split da cobrança: a parte do vendedor cai na carteira dele na data de crédito",
+        );
+      }
       if (
         subOrder.status !== "accepted" ||
         !PAYABLE.includes(order.status as OrderStatus)
@@ -226,6 +238,13 @@ export class PayoutsService {
     });
     if (payout.status !== "transfer_requested" || payout.transferId) return;
     const gateway = this.gateways.forOrigin(payout.gateway as GatewayName);
+    const { chargeId } = await this.prisma.order.findUniqueOrThrow({
+      where: { id: payout.orderId },
+      select: { chargeId: true },
+    });
+    if (!chargeId) {
+      throw new Error(`Pedido ${payout.orderId} sem cobrança para repassar`);
+    }
 
     let transferId: string;
     try {
@@ -233,6 +252,7 @@ export class PayoutsService {
         gateway.transfer({
           recipientId: payout.recipientId,
           amount: cents(payout.amountCents),
+          sourceChargeId: chargeId,
           idempotencyKey: `payout:${payout.id}:${payout.attempt}`,
         }),
       );

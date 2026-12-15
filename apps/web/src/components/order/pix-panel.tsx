@@ -5,15 +5,21 @@ import { useEffect, useState } from "react";
 import { formatDateTime } from "@/lib/format";
 import { Alert, Button, Card } from "../ui";
 
-/** QR Code e copia e cola do Pix, com o botão que simula o pagamento. */
+/**
+ * QR Code e copia e cola do Pix. Na demonstração, um botão faz o papel do
+ * banco do comprador (no gateway falso e no sandbox do Asaas); a confirmação
+ * do pedido vem só pelo webhook.
+ */
 export function PixPanel({
   qrCode,
   expiresAt,
+  gateway,
   onSimulatePayment,
   paying,
 }: {
   qrCode: string;
   expiresAt: string;
+  gateway: string;
   onSimulatePayment: () => void;
   paying: boolean;
 }) {
@@ -84,8 +90,19 @@ export function PixPanel({
         </div>
       </div>
       <Alert>
-        Na demonstração, &quot;Simular pagamento&quot; faz o papel do banco do
-        comprador. A confirmação chega por webhook, como num provedor real.
+        {gateway === "asaas" ? (
+          <>
+            Pix do sandbox do Asaas: nenhum valor é cobrado. &quot;Simular
+            pagamento&quot; confirma o Pix no sandbox, e o pedido muda quando o
+            webhook do Asaas chega.
+          </>
+        ) : (
+          <>
+            Na demonstração, &quot;Simular pagamento&quot; faz o papel do banco
+            do comprador. A confirmação chega por webhook, como num provedor
+            real.
+          </>
+        )}
       </Alert>
     </Card>
   );

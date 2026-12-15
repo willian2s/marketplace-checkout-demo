@@ -1,6 +1,5 @@
 "use client";
 
-import { FAKE_TEST_CARDS } from "@checkout-demo/shared";
 import type { CardData } from "@/lib/card-tokenizer";
 import { Field, inputClass } from "../ui";
 
@@ -14,10 +13,13 @@ export function CardFields({
   card,
   errors,
   onChange,
+  testCards,
 }: {
   card: CardData;
   errors: CardErrors;
   onChange: (card: CardData) => void;
+  /** Cartões de teste do gateway dos pedidos novos. */
+  testCards: readonly { number: string; label: string }[];
 }) {
   const set = (field: keyof CardData) => (value: string) =>
     onChange({ ...card, [field]: value });
@@ -27,7 +29,7 @@ export function CardFields({
       <div className="rounded-md bg-(--surface-muted) p-3 text-sm">
         <p className="font-medium">Cartões de teste (nenhum é real)</p>
         <ul className="mt-2 flex flex-col gap-1">
-          {FAKE_TEST_CARDS.map((testCard) => (
+          {testCards.map((testCard) => (
             <li
               key={testCard.number}
               className="flex flex-wrap items-center gap-2"
